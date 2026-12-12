@@ -6,7 +6,12 @@ import EN from './i18n-en.js';
 import {readyDictionaries} from './i18n-load.js';
 
 const KEY='mp_lang';
+// Robots d'indexation et d'aperçu : ils exécutent le site avec une langue « en-US » par défaut. Sans cette exception,
+// Google indexerait la version traduite à la volée (titre et description en anglais) au lieu du français.
+const BOT=/bot|crawl|spider|slurp|googlebot|bingbot|duckduck|baidu|yandex|lighthouse|pagespeed|headlesschrome|facebookexternalhit|twitterbot|linkedinbot|whatsapp|telegram|preview/i;
 function detect(){
+ try{if(BOT.test(navigator.userAgent||''))return 'fr';}catch{}
+ try{const q=new URLSearchParams(location.search).get('lang');if(q==='fr'||q==='en')return q;}catch{}
  try{const s=localStorage.getItem(KEY);if(s==='fr'||s==='en')return s;}catch{}
  return /^en/i.test((navigator.languages&&navigator.languages[0])||navigator.language||'')?'en':'fr';
 }
