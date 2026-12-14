@@ -6,6 +6,7 @@ import {requireUser,adminEmails} from './_lib/auth.js';
 import {planOut,packOut,subOut,entitlement,grantCredits,QUOTA_TYPES,AUDIENCES,LIVE} from './_lib/plans.js';
 import {stripeKeyType,STRIPE_VERSION} from './_lib/stripe.js';
 import {stripe,stripeConfigured,stripeMode,syncPlanPrices,syncPackPrice,upsertSubscription,liveSubscriptionOrRetire} from './_lib/stripe.js';
+import {prorataCancel} from './_lib/cancel.js';
 import {FEEDBACK_STATUSES} from '../public/model.js';
 import {loadPdfSettings,cleanPdfSettings} from './_lib/footers.js';
 import {loadAiSettings,cleanAiSettings,aiModels,aiSource,imageDetail,modelOrder,deniedModels,aiConfigured,testModel,AI_CATALOG,IMAGE_DETAILS,DEFAULT_MODELS} from './_lib/ai.js';
@@ -157,12 +158,22 @@ export default route(['GET','POST'],async(req,res)=>{
  if(action==='set-plan'){
   // Forfait offert / attribué manuellement (sans paiement).
   const [plan]=await sql`SELECT id FROM app_plans WHERE id=${text(d.planId,60)}`;if(!plan)throw new HttpError(404,'Forfait introuvable.');
-  if(stripeLive)throw new HttpError(409,'Cet abonné paie par Stripe : changez son forfait avec « Changer (Stripe) » ou annulez d’abord son abonnement.');
+  // Compte administrateur (ADMIN_EMAILS) : il peut s'offrir n'importe quel forfait. Son abonnement Stripe payé est
+  // d'abord annulé avec remboursement au prorata, pour ne plus être facturé. Les autres comptes gardent le refus.
+  const targetAdmin=adminEmails().includes(String(u.email||'').toLowerCase());
+  let paidCancel=null;
+  if(stripeLive&&!targetAdmin)throw new HttpError(409,'Cet abonné paie par Stripe : changez son forfait avec « Changer (Stripe) » ou annulez d’abord son abonnement.');
+  if(stripeLive&&targetAdmin){
+   paidCancel=await prorataCancel(sql,sub,{userId:u.id});
+   if(paidCancel.canceled)await audit(sql,admin,'subscription.cancel',u.id,{immediate:true,refundCents:paidCancel.refundCents,refundError:paidCancel.refundError,reason:'forfait offert au compte administrateur'});
+  }
   const until=d.until?new Date(d.until+'T23:59:59'):null;if(until&&isNaN(until))throw new HttpError(400,'Date invalide.');
   await sql`INSERT INTO app_subscriptions(user_id,plan_id,status,source,current_period_start,current_period_end,note,updated_at) VALUES(${u.id},${plan.id},'comp','admin',now(),${until?.toISOString()||null},${text(d.note,300)},now())
    ON CONFLICT (user_id) DO UPDATE SET plan_id=EXCLUDED.plan_id,status='comp',source='admin',current_period_start=now(),current_period_end=EXCLUDED.current_period_end,note=EXCLUDED.note,cancel_at_period_end=false,updated_at=now()`;
+  // L'abonnement payé est annulé : on le détache pour qu'un événement Stripe tardif ne touche plus au forfait offert.
+  if(paidCancel)await sql`UPDATE app_subscriptions SET stripe_subscription=NULL,interval=NULL WHERE user_id=${u.id}`;
   await audit(sql,admin,'subscription.comp',u.id,{planId:plan.id,until:d.until||null,note:d.note||''});
-  return res.status(200).json({ok:true});
+  return res.status(200).json({ok:true,refundCents:paidCancel?.refundCents||0,refundError:!!paidCancel?.refundError});
  }
  if(action==='stripe-change'){
   if(!stripeLive)throw new HttpError(400,'Aucun abonnement Stripe actif.');

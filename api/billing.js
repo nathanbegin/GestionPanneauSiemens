@@ -7,7 +7,7 @@ import {rateLimit,recordAttempt} from './_lib/auth.js';
 import {clientIp} from './_lib/http.js';
 import {stripe,stripeOrNull,stripeConfigured,ensureCustomer,syncPlanPrices,syncPackPrice,upsertSubscription,integrationId,billingMode,liveSubscriptionOrRetire} from './_lib/stripe.js';
 import {appUrl} from './_lib/mail.js';
-import {prorataRefund} from './_lib/refund.js';
+import {prorataCancel} from './_lib/cancel.js';
 
 export default route(['GET','POST'],async(req,res)=>{
  const sql=await getSql();
@@ -98,30 +98,10 @@ export default route(['GET','POST'],async(req,res)=>{
    await sql`INSERT INTO app_admin_audit(admin_email,action,target,details) VALUES(${user.email},'abonnement.annulation',${user.id},${JSON.stringify({source:sub.source})}::jsonb)`;
    return res.status(200).json({ok:true,refundCents:0});
   }
-  const live=await liveSubscriptionOrRetire(sql,sub);
-  if(!live)return res.status(200).json(action==='cancel-preview'?{refundCents:0,currency:'cad',paid:false}:{ok:true,refundCents:0});
-  const item=live.items?.data?.[0];
-  const start=(live.current_period_start??item?.current_period_start)*1000,end=(live.current_period_end??item?.current_period_end)*1000;
-  // Dernière facture payée de cet abonnement et son paiement.
-  const invs=await stripe('GET','/invoices',{subscription:sub.stripe_subscription,status:'paid',limit:1,expand:['data.payments']});
-  const inv=invs.data?.[0];
-  let refundCents=0,pi=null,currency=inv?.currency||'cad';
-  if(inv&&inv.amount_paid>0&&(inv.created*1000)>=start-86400000){
-   const pay=inv.payments?.data?.find(x=>x.payment?.payment_intent)?.payment?.payment_intent||inv.payment_intent||null;
-   pi=typeof pay==='string'?pay:pay?.id||null;
-   let refunded=0;
-   if(pi){const p=await stripe('GET','/payment_intents/'+pi,{expand:['latest_charge']});refunded=p.latest_charge?.amount_refunded||0;}
-   refundCents=pi?prorataRefund({amountPaid:inv.amount_paid,alreadyRefunded:refunded,periodStart:start,periodEnd:end}).cents:0;
-  }
-  if(action==='cancel-preview')return res.status(200).json({refundCents,currency,paid:true,periodEnd:new Date(end).toISOString()});
-  if(data.confirm!==true)throw new HttpError(400,'Confirmation requise.');
-  const canceled=await stripe('DELETE','/subscriptions/'+sub.stripe_subscription,{prorate:false,invoice_now:false});
-  await upsertSubscription(sql,canceled);
-  let refundError=false;
-  if(refundCents>0&&pi){
-   try{await stripe('POST','/refunds',{payment_intent:pi,amount:refundCents,reason:'requested_by_customer',metadata:{subscription:sub.stripe_subscription,user_id:user.id,kind:'cancel_prorata'}},{idempotencyKey:'cancel-refund-'+sub.stripe_subscription});}
-   catch(e){refundError=true;console.error('refund',e?.message);}
-  }
+  if(action==='cancel-preview'){const r=await prorataCancel(sql,sub,{userId:user.id,dryRun:true});return res.status(200).json({refundCents:r.refundCents,currency:r.currency,paid:r.paid,...(r.periodEnd?{periodEnd:r.periodEnd}:{})});}
+  const r=await prorataCancel(sql,sub,{userId:user.id,requireConfirm:true,confirm:data.confirm});
+  if(r.retired)return res.status(200).json({ok:true,refundCents:0});
+  const {refundCents,refundError}=r;
   await sql`INSERT INTO app_admin_audit(admin_email,action,target,details) VALUES(${user.email},'abonnement.annulation',${user.id},${JSON.stringify({refundCents,refundError,subscription:sub.stripe_subscription})}::jsonb)`;
   return res.status(200).json({ok:true,refundCents,refundError});
  }

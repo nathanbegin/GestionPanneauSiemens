@@ -133,7 +133,7 @@ export async function upsertSubscription(sql,s){
  const status=s.status==='canceled'||s.status==='incomplete_expired'?'canceled':s.status==='unpaid'?'past_due':s.status;
  // Un événement tardif d'un ancien abonnement annulé ne doit pas écraser l'abonnement en cours.
  const [cur]=await sql`SELECT stripe_subscription,status FROM app_subscriptions WHERE user_id=${userId}`;
- if(cur&&cur.stripe_subscription&&cur.stripe_subscription!==s.id&&status==='canceled'&&cur.status!=='canceled')return userId;
+ if(cur&&cur.stripe_subscription!==s.id&&status==='canceled'&&cur.status!=='canceled')return userId;
  const ts=v=>v?new Date(v*1000).toISOString():null;
  const start=s.current_period_start??item?.current_period_start,end=s.current_period_end??item?.current_period_end;
  await sql`INSERT INTO app_subscriptions(user_id,plan_id,status,interval,source,stripe_customer,stripe_subscription,current_period_start,current_period_end,cancel_at_period_end,updated_at)
