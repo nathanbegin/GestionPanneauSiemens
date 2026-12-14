@@ -26,6 +26,10 @@ export default route(['GET','POST'],async(req,res)=>{
  const data=body(req);
  const base=appUrl(req);
  if(action==='checkout'){
+ // Conditions affichées sous le bouton de paiement Stripe (reprennent la section 7 des conditions).
+ const termsUrl=base+'/conditions#annulation';
+ const subTerms={submit:{message:`Annulation en tout temps depuis « Mon abonnement » dans Disjonio : elle prend effet immédiatement, arrête les renouvellements, et vous êtes remboursé au prorata de la période payée non utilisée, sur votre moyen de paiement d’origine. [Conditions d’annulation et de remboursement](${termsUrl})`}};
+ const packTerms={submit:{message:`Achat unique, sans abonnement ni renouvellement. [Conditions d’utilisation](${base}/conditions)`}};
   const customer=await ensureCustomer(sql,user);
   if(data.pack){
    let [pack]=await sql`SELECT * FROM app_packs WHERE id=${String(data.pack)} AND active`;
@@ -33,7 +37,7 @@ export default route(['GET','POST'],async(req,res)=>{
    pack=await syncPackPrice(sql,pack);
    const s=await stripe('POST','/checkout/sessions',{mode:'payment',customer,locale:'fr-CA',...integrationId('forfait-panneaux'),line_items:[{price:pack.stripe_price,quantity:1}],
     automatic_tax:{enabled:process.env.STRIPE_TAX==='1'},customer_update:process.env.STRIPE_TAX==='1'?{address:'auto'}:undefined,
-    metadata:{user_id:user.id,pack_id:pack.id},payment_intent_data:{metadata:{user_id:user.id,pack_id:pack.id}},invoice_creation:{enabled:true},
+    metadata:{user_id:user.id,pack_id:pack.id},payment_intent_data:{metadata:{user_id:user.id,pack_id:pack.id}},invoice_creation:{enabled:true},custom_text:packTerms,
     success_url:base+'/app#/abonnement/merci',cancel_url:base+'/app#/abonnement'});
    return res.status(200).json({url:s.url});
   }
@@ -50,7 +54,7 @@ export default route(['GET','POST'],async(req,res)=>{
   const s=await stripe('POST','/checkout/sessions',{mode:'subscription',customer,locale:'fr-CA',...integrationId('abonnement'),line_items:[{price,quantity:1}],allow_promotion_codes:true,
    automatic_tax:{enabled:process.env.STRIPE_TAX==='1'},customer_update:process.env.STRIPE_TAX==='1'?{address:'auto'}:undefined,
    subscription_data:{...billingMode(),metadata:{user_id:user.id,plan_id:plan.id},trial_period_days:plan.trial_days>0?plan.trial_days:undefined},
-   metadata:{user_id:user.id,plan_id:plan.id},success_url:base+'/app#/abonnement/merci',cancel_url:base+'/app#/abonnement'});
+   metadata:{user_id:user.id,plan_id:plan.id},custom_text:subTerms,success_url:base+'/app#/abonnement/merci',cancel_url:base+'/app#/abonnement'});
   return res.status(200).json({url:s.url});
  }
  if(action==='change'){

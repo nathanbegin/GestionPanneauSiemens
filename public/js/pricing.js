@@ -33,6 +33,7 @@ export function pricingGrid({plans,packs=[],currentPlan,interval='month',onChoos
   h('p',{text:'Pour un besoin ponctuel : des panneaux supplémentaires utilisables avec n’importe quel forfait, y compris le gratuit.'}),
   h('div',{class:'chips'},packs.map(k=>h('span',{class:'badge',text:`${k.name} · ${money(k.price)} · valables ${Math.round(k.validityDays/30)} mois`}))),
   onPack&&h('div',{class:'page-actions'},packs.map(k=>h('button',{type:'button',onclick:()=>onPack(k)},`Acheter ${k.name} (${money(k.price)})`)))));
- wrap.append(h('p',{class:'small muted mt',text:'Prix en dollars canadiens, taxes en sus (TPS et TVQ). Annulation en tout temps : l’accès demeure jusqu’à la fin de la période payée. Vos données ne sont jamais supprimées si vous changez de forfait.'}));
+ wrap.append(h('p',{class:'notice info mt',id:'annulation'},h('b',{text:'Annulation et remboursement. '}),'Annulation en tout temps depuis « Mon abonnement » : elle prend effet immédiatement, arrête les renouvellements, et vous êtes remboursé au prorata de la période payée non utilisée, sur votre moyen de paiement d’origine. Vos panneaux restent consultables, modifiables et exportables. ',h('a',{href:'/conditions#annulation',text:'Conditions d’annulation et de remboursement'}),'.'),
+  h('p',{class:'small muted mt',text:'Prix en dollars canadiens, taxes en sus (TPS et TVQ). Vos données ne sont jamais supprimées si vous changez de forfait.'}));
  return wrap;
 }
