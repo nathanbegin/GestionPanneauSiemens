@@ -2,6 +2,7 @@
 // Réservée aux abonnés : n'est exposée que par /api/panels?catalog=1.
 import data from '../_data/catalogue.js';
 import generac from '../_data/generac.js';
+import fp from '../_data/federal-pioneer.js';
 import {ampsList} from '../../public/model.js';
 
 const NOT_DESIGNABLE=['Spa','Insert (boîte à fusibles)','Boîtier de disjoncteur'];
@@ -69,9 +70,9 @@ export function normalizePanel(p){
 let cache;
 export function library(){
  if(!cache){
-  cache={genere:data.genere,sources:{...data.sources,...generac.sources},families:[...data.familles,generac.famille],
-   panels:[...data.panneaux,...generac.panneaux].map(normalizePanel),breakers:data.disjoncteurs.map(normalizeBreaker),
-   legacy:data.anciennes,generators:data.generatrices,holdDown:data.retenue,surge:data.parasurtenseurs};
+  cache={genere:data.genere,sources:{...data.sources,...generac.sources,...fp.sources},families:[...data.familles,generac.famille,fp.famille],
+   panels:[...data.panneaux,...generac.panneaux,...fp.panneaux].map(normalizePanel),breakers:[...data.disjoncteurs,...fp.disjoncteurs].map(normalizeBreaker),
+   legacy:[...data.anciennes,...fp.anciennes],generators:data.generatrices,holdDown:data.retenue,surge:data.parasurtenseurs};
  }
  return cache;
 }

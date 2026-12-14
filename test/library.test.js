@@ -9,7 +9,7 @@ test('lecture des calibres',()=>{
 });
 test('protections',()=>{assert.equal(protectionOf('CAFCI'),'Anti-arc');assert.equal(protectionOf('DDFT 5 mA intelligent (2e gén.)'),'DDFT');assert.equal(protectionOf('Double fonction (CAFCI + 5 mA)'),'DDFT + anti-arc');assert.equal(protectionOf('Protection équipement 30 mA'),'Protection équipement');assert.equal(protectionOf('Standard'),'Standard');});
 test('bibliothèque normalisée',()=>{
- const L=library();assert.equal(L.panels.filter(p=>p.family!=='GEN').length,332);assert.equal(L.panels.filter(p=>p.family==='GEN').length,20);assert.equal(L.breakers.length,680);
+ const L=library();assert.equal(L.panels.filter(p=>p.family!=='GEN'&&p.family!=='FP').length,332);assert.equal(L.panels.filter(p=>p.family==='GEN').length,20);assert.equal(L.breakers.filter(b=>b.family!=='FP').length,680);
  const by=c=>L.breakers.find(b=>b.cat===c);
  assert.equal(by('QO120CP').kind,'single');assert.equal(by('QO1520CP').kind,'tandem');assert.equal(by('DNPL152015').kind,'quad');
  assert.equal(by('QOM30L').kind,null);assert.equal(by('CHOM2150BB').kind,null);

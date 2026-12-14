@@ -58,3 +58,28 @@ test('lecture : manettes non reliées → avertissement ; charge 240 V unipolair
  r=scanToPanel({...base,breakers:[b({position:1,poles:3,handle_tie:'common',label:'Pompe triphasée'})]});
  assert.equal(r.circuits.find(c=>c.label==='Pompe triphasée').slots.length,6);
 });
+
+test('Federal Pioneer Stab-Lok : famille, modèle BE 132-64, disjoncteurs NC, lecture IA',()=>{
+ const lib=library();
+ assert.ok(lib.families.some(f=>f.id==='FP'));
+ const p=lib.panels.find(x=>x.cat==='BE 132-64');
+ assert.ok(p&&p.family==='FP'&&p.designable&&p.espaces===64&&p.main===200&&p.tandem===false);
+ assert.deepEqual(lib.breakers.filter(b=>b.family==='FP'&&b.kind==='single').map(b=>b.cat).sort(),['NC015CP','NC030CP']);
+ assert.equal(lib.breakers.find(b=>b.cat==='NA2P100CP').kind,null);
+ assert.ok(lib.legacy.some(l=>/Federal Pioneer Stab-Lok/.test(l.origine)));
+ for(const id of Object.keys(lib.sources).filter(k=>k.startsWith('FP-')))assert.ok(lib.sources[id].t);
+ assert.equal(matchPanelModel({catalog_number:'BE 132-64'}).modelId,'BE 132-64');
+ assert.equal(matchPanelModel({nameplate_text:'FEDERAL PIONEER Stab-lok BE 132-64 200 AMP'}).modelId,'BE 132-64');
+ assert.ok(SCAN_SCHEMA.properties.family.enum.includes('FP'));assert.match(scanPrompt({}),/Stab-Lok/);
+ const r=scanToPanel({is_panel:true,brand:'Federal Pioneer',series:'Stab-lok',catalog_number:'BE 132-64',nameplate_text:'',family:'FP',main_amps:200,bus_amps:200,positions:64,voltage:'120/240 V monophasé',panel_kind:'Principal',empty_positions:[],confidence:.8,warnings:[],summary:'',
+  breakers:[{position:1,poles:2,handle_tie:'common',half:'',spans_next:false,amps:40,label:'Sécheuse',label_source:'directory',protection:'Standard',confidence:.9},{position:2,poles:1,handle_tie:'unknown',half:'',spans_next:false,amps:15,label:'Prise panneau',label_source:'directory',protection:'Standard',confidence:.9}]});
+ assert.equal(r.positions,64);assert.equal(r.meta.details.family,'FP');assert.equal(r.circuits.find(c=>c.label==='Sécheuse').slots.length,4);
+});
+
+import {cleanPanelMeta} from '../public/model.js';
+test('identifiant de modèle avec espace (« BE 132-64 ») accepté ; caractères dangereux refusés',()=>{
+ const m=cleanPanelMeta({name:'P',tag:'',kind:'Principal',location:'',details:{modelId:'BE 132-64'}});
+ assert.equal(m.details.modelId,'BE 132-64');
+ assert.equal(cleanPanelMeta({name:'P',tag:'',kind:'Principal',location:'',details:{modelId:'  BE 132-64 '}}).details.modelId,'BE 132-64'); // espaces de bord retirés
+ for(const bad of ['BE<script>','BE;132','BE\n132'])assert.throws(()=>cleanPanelMeta({name:'P',tag:'',kind:'Principal',location:'',details:{modelId:bad}}),/Numéro de modèle|invalide/);
+});

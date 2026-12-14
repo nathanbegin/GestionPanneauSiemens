@@ -2,7 +2,7 @@
 // Un panneau comporte N positions numérotées (impaires à gauche, paires à droite).
 // Chaque position a deux demi-emplacements A et B (disjoncteurs jumelés / tandem).
 import {LOAD_CATEGORIES,VOLTAGES,WIRE_TABLE,WIRE_TYPES,FAMILY_IDS,PANEL_STATES,SERVICE_CONDUCTORS,SERVICE_MATERIALS,SERVICE_ROUTES,STAGE_IDS,stageFromState} from './catalog.js';
-export const APP_VERSION='2.60.1';
+export const APP_VERSION='2.61.0';
 export const usages=['Éclairage','Prises','Électroménager','Chauffage','Extérieur','Autre','Chauffe-eau','Climatisation','Borne de recharge','Sous-panneau'];
 export const usageOrder=['Éclairage','Prises','Électroménager','Chauffage','Chauffe-eau','Climatisation','Borne de recharge','Sous-panneau','Extérieur','Autre'];
 export const states=['À confirmer','Identifié','Libre','Non visible'];
@@ -305,7 +305,7 @@ export function cleanPanelMeta(input={}){
  const surveyDate=str(d.surveyDate,10,'Date du relevé');if(surveyDate&&!/^\d{4}-\d{2}-\d{2}$/.test(surveyDate))throw Error('Date du relevé invalide.');
  const fedFrom=d.fedFrom==null||d.fedFrom===''?'':str(d.fedFrom,60,'Alimenté par');
  // Modèle choisi dans la bibliothèque : le serveur vérifie le numéro et réécrit l'instantané.
- const modelId=str(d.modelId,40,'Modèle du catalogue');if(modelId&&!/^[A-Za-z0-9][A-Za-z0-9.\-\/]{1,39}$/.test(modelId))throw Error('Numéro de modèle invalide.');
+ const modelId=str(d.modelId,40,'Modèle du catalogue');if(modelId&&!/^[A-Za-z0-9][A-Za-z0-9.\-\/ ]{1,39}$/.test(modelId))throw Error('Numéro de modèle invalide.');
  const family=str(d.family||d.breakerFamily,12,'Famille');if(family&&!FAMILY_IDS.includes(family))throw Error('Famille de produits inconnue.');
  const maxCircuits=d.maxCircuits==null||d.maxCircuits===''?null:Number(d.maxCircuits);if(maxCircuits!==null&&(!Number.isInteger(maxCircuits)||maxCircuits<1||maxCircuits>200))throw Error('Nombre de circuits maximal invalide.');
  const modelInfo=str(d.modelInfo,160,'Description du modèle');

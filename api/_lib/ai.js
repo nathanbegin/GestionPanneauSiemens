@@ -119,6 +119,7 @@ export function scanPrompt(hint={}){
   'Un fichier récapitulatif (PDF, CSV, texte, tableau) peut remplacer les photos : utilise ses colonnes (position, calibre, désignation).',
   'Ne devine jamais : mets null, une chaîne vide ou une confiance basse quand c’est illisible, et explique tes doutes dans warnings. N’inclus pas les positions que tu ne vois pas.',
   `Familles de produits connues : ${fams}. Choisis la famille seulement si la marque et la gamme correspondent.`,
+  'ANCIENS PANNEAUX FEDERAL PIONEER « Stab-Lok » (étiquette « FEDERAL PIONEER Stab-lok », modèle du genre « BE 132-64 », « 1 PHASE 3 WIRE / MONOPHASE 3 FILS ») : famille FP. Les disjoncteurs ont ½ po : un circuit par numéro imprimé le long du panneau (impairs à droite, pairs à gauche, numérotés du bas vers le haut ; 64 circuits pour un « 132-64 »). Utilise les numéros imprimés comme positions. Un disjoncteur bipolaire (manettes reliées, souvent colorées) occupe deux numéros consécutifs d’une même colonne (ex. 1 et 3) ; les disjoncteurs pleine largeur (NA) couvrent plusieurs numéros : déclare-les selon le nombre de manettes reliées et note le doute dans warnings. Le disjoncteur principal séparé en bas n’est pas un circuit : renseigne main_amps. Recopie le modèle imprimé (ex. « BE 132-64 ») dans catalog_number.',
   hint.brand?`Indication de l’utilisateur — marque : ${String(hint.brand).slice(0,60)}.`:'',
   hint.positions?`Indication de l’utilisateur — nombre de positions : ${Number(hint.positions)||''}.`:'',
   hint.note?`Note de l’utilisateur : ${String(hint.note).slice(0,300)}`:'',
