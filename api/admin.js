@@ -5,7 +5,7 @@ import {route,body,HttpError,isUuid} from './_lib/http.js';
 import {requireUser,adminEmails} from './_lib/auth.js';
 import {planOut,packOut,subOut,entitlement,grantCredits,QUOTA_TYPES,AUDIENCES,LIVE} from './_lib/plans.js';
 import {stripeKeyType,STRIPE_VERSION} from './_lib/stripe.js';
-import {stripe,stripeConfigured,stripeMode,syncPlanPrices,syncPackPrice,upsertSubscription} from './_lib/stripe.js';
+import {stripe,stripeConfigured,stripeMode,syncPlanPrices,syncPackPrice,upsertSubscription,liveSubscriptionOrRetire} from './_lib/stripe.js';
 import {FEEDBACK_STATUSES} from '../public/model.js';
 import {loadPdfSettings,cleanPdfSettings} from './_lib/footers.js';
 import {loadAiSettings,cleanAiSettings,aiModels,aiSource,imageDetail,modelOrder,deniedModels,aiConfigured,testModel,AI_CATALOG,IMAGE_DETAILS,DEFAULT_MODELS} from './_lib/ai.js';
@@ -170,14 +170,15 @@ export default route(['GET','POST'],async(req,res)=>{
   plan=await syncPlanPrices(sql,plan);
   const interval=d.interval==='year'?'year':'month',price=interval==='year'?plan.stripe_price_year:plan.stripe_price_month;
   if(!price)throw new HttpError(400,'Ce forfait n’a pas de prix '+(interval==='year'?'annuel':'mensuel')+'.');
-  const cur=await stripe('GET','/subscriptions/'+sub.stripe_subscription);
+  const cur=await liveSubscriptionOrRetire(sql,sub);
+  if(!cur)throw new HttpError(409,'Abonnement Stripe introuvable dans ce mode : il a été marqué annulé.');
   const upd=await stripe('POST','/subscriptions/'+sub.stripe_subscription,{items:[{id:cur.items.data[0].id,price}],proration_behavior:d.prorate===false?'none':'create_prorations',metadata:{user_id:u.id,plan_id:plan.id}});
   await upsertSubscription(sql,upd);
   await audit(sql,admin,'subscription.stripe-change',u.id,{planId:plan.id,interval});
   return res.status(200).json({ok:true});
  }
  if(action==='cancel'){
-  if(stripeLive){
+  if(stripeLive&&await liveSubscriptionOrRetire(sql,sub)){
    const upd=d.immediate?await stripe('DELETE','/subscriptions/'+sub.stripe_subscription,{prorate:d.prorate?'true':undefined}):await stripe('POST','/subscriptions/'+sub.stripe_subscription,{cancel_at_period_end:true});
    await upsertSubscription(sql,upd);
   }else if(sub)await sql`UPDATE app_subscriptions SET status='canceled',updated_at=now() WHERE user_id=${u.id}`;
@@ -186,6 +187,7 @@ export default route(['GET','POST'],async(req,res)=>{
  }
  if(action==='resume'){
   if(!stripeLive||!sub.cancel_at_period_end)throw new HttpError(400,'Aucune annulation programmée.');
+  if(!(await liveSubscriptionOrRetire(sql,sub)))throw new HttpError(409,'Abonnement Stripe introuvable dans ce mode : il a été marqué annulé.');
   await upsertSubscription(sql,await stripe('POST','/subscriptions/'+sub.stripe_subscription,{cancel_at_period_end:false}));
   await audit(sql,admin,'subscription.resume',u.id);return res.status(200).json({ok:true});
  }

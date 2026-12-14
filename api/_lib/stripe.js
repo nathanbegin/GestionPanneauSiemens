@@ -47,8 +47,29 @@ export async function stripe(method,path,params,{idempotencyKey}={}){
  if(idempotencyKey)headers['Idempotency-Key']=idempotencyKey;
  const r=await fetch(url,{method,headers,body});
  const data=await r.json().catch(()=>({}));
- if(!r.ok){console.error('stripe',path,r.status,data?.error?.message);throw new HttpError(r.status>=500?502:400,'Stripe : '+(data?.error?.message||'erreur '+r.status));}
+ if(!r.ok){
+  console.error('stripe',path,r.status,data?.error?.message);
+  const e=new HttpError(r.status>=500?502:400,'Stripe : '+(data?.error?.message||'erreur '+r.status));
+  // Objet inexistant dans ce mode : typiquement un identifiant du bac à sable relu avec une clé réelle (ou l'inverse).
+  e.missing=r.status===404&&data?.error?.code==='resource_missing';
+  throw e;
+ }
  return data;
+}
+// Comme stripe(), mais renvoie null si l'objet n'existe pas dans le mode de la clé courante.
+export async function stripeOrNull(method,path,params,opts){
+ try{return await stripe(method,path,params,opts);}catch(e){if(e?.missing)return null;throw e;}
+}
+// Un événement de webhook doit venir du même mode (réel ou test) que la clé configurée.
+export const eventMatchesMode=(event,key=process.env.STRIPE_SECRET_KEY)=>stripeMode(key)==='off'||!!event?.livemode===(stripeMode(key)==='live');
+// Abonnement enregistré dont l'objet Stripe n'existe plus dans le mode courant (ex. abonnement de test après le passage
+// en mode réel) : il est marqué annulé localement. Renvoie l'objet Stripe, ou null s'il a été retiré.
+export async function liveSubscriptionOrRetire(sql,sub){
+ if(!sub?.stripe_subscription)return null;
+ const s=await stripeOrNull('GET','/subscriptions/'+sub.stripe_subscription);
+ if(s)return s;
+ await sql`UPDATE app_subscriptions SET status='canceled',cancel_at_period_end=false,note=${'Abonnement Stripe introuvable en mode '+stripeMode()+' : retiré'},updated_at=now() WHERE user_id=${sub.user_id} AND stripe_subscription=${sub.stripe_subscription}`;
+ return null;
 }
 // Vérifie l'en-tête Stripe-Signature (t=…,v1=…) sur le corps brut.
 export function verifyWebhook(raw,header,secret=process.env.STRIPE_WEBHOOK_SECRET,toleranceSec=300){
@@ -64,8 +85,12 @@ export function verifyWebhook(raw,header,secret=process.env.STRIPE_WEBHOOK_SECRE
 }
 // Crée ou réutilise le client Stripe d'un utilisateur.
 export async function ensureCustomer(sql,user){
- if(user.stripe_customer)return user.stripe_customer;
- const c=await stripe('POST','/customers',{email:user.email,name:user.name,preferred_locales:['fr-CA'],metadata:{user_id:user.id}},{idempotencyKey:'customer-'+user.id});
+ if(user.stripe_customer){
+  const existing=await stripeOrNull('GET','/customers/'+user.stripe_customer);
+  if(existing&&!existing.deleted)return user.stripe_customer;
+ }
+ // Clé d'idempotence propre au mode : un client du bac à sable ne bloque pas la création du client réel.
+ const c=await stripe('POST','/customers',{email:user.email,name:user.name,preferred_locales:['fr-CA'],metadata:{user_id:user.id}},{idempotencyKey:'customer-'+stripeMode()+'-'+user.id+(user.stripe_customer?'-'+user.stripe_customer:'')});
  await sql`UPDATE app_users SET stripe_customer=${c.id} WHERE id=${user.id}`;
  return c.id;
 }
@@ -74,12 +99,15 @@ export async function ensureCustomer(sql,user){
 export async function syncPlanPrices(sql,plan){
  if(!stripeConfigured()||!(plan.price_month>0||plan.price_year>0))return plan;
  let product=plan.stripe_product;
- if(!product){product=(await stripe('POST','/products',{name:'Disjonio — '+plan.name,metadata:{plan_id:plan.id}})).id;}
- else await stripe('POST','/products/'+product,{name:'Disjonio — '+plan.name});
- const updates={product,month:plan.stripe_price_month,year:plan.stripe_price_year};
- for(const [interval,amount,current] of [['month',plan.price_month,plan.stripe_price_month],['year',plan.price_year,plan.stripe_price_year]]){
+ // Produit absent dans ce mode (identifiant du bac à sable relu avec la clé réelle) : on repart à neuf.
+ if(product&&!(await stripeOrNull('POST','/products/'+product,{name:'Disjonio — '+plan.name})))product=null;
+ const fresh=!product;
+ if(!product)product=(await stripe('POST','/products',{name:'Disjonio — '+plan.name,metadata:{plan_id:plan.id}})).id;
+ const updates={product,month:fresh?null:plan.stripe_price_month,year:fresh?null:plan.stripe_price_year};
+ for(const [interval,amount] of [['month',plan.price_month],['year',plan.price_year]]){
+  const current=updates[interval];
   if(!(amount>0)){updates[interval]=null;continue;}
-  if(current){const p=await stripe('GET','/prices/'+current);if(p.unit_amount===amount&&p.active)continue;await stripe('POST','/prices/'+current,{active:false});}
+  if(current){const p=await stripeOrNull('GET','/prices/'+current);if(p&&p.unit_amount===amount&&p.active&&p.product===product)continue;if(p?.active)await stripe('POST','/prices/'+current,{active:false});}
   updates[interval]=(await stripe('POST','/prices',{product,currency:'cad',unit_amount:amount,recurring:{interval},tax_behavior:'exclusive',metadata:{plan_id:plan.id}})).id;
  }
  const [row]=await sql`UPDATE app_plans SET stripe_product=${updates.product},stripe_price_month=${updates.month},stripe_price_year=${updates.year} WHERE id=${plan.id} RETURNING *`;
@@ -87,7 +115,7 @@ export async function syncPlanPrices(sql,plan){
 }
 export async function syncPackPrice(sql,pack){
  if(!stripeConfigured())return pack;
- if(pack.stripe_price){const p=await stripe('GET','/prices/'+pack.stripe_price);if(p.unit_amount===pack.price&&p.active)return pack;await stripe('POST','/prices/'+pack.stripe_price,{active:false});}
+ if(pack.stripe_price){const p=await stripeOrNull('GET','/prices/'+pack.stripe_price);if(p&&p.unit_amount===pack.price&&p.active)return pack;if(p?.active)await stripe('POST','/prices/'+pack.stripe_price,{active:false});}
  const price=await stripe('POST','/prices',{currency:'cad',unit_amount:pack.price,tax_behavior:'exclusive',product_data:{name:'Disjonio — '+pack.name,metadata:{pack_id:pack.id}},metadata:{pack_id:pack.id}});
  const [row]=await sql`UPDATE app_packs SET stripe_price=${price.id} WHERE id=${pack.id} RETURNING *`;
  return row;

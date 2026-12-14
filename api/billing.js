@@ -5,7 +5,7 @@ import {requireUser} from './_lib/auth.js';
 import {planOut,packOut,entitlement,LIVE,AUDIENCES,QUOTA_TYPES,findPromo,parsePromoCodes} from './_lib/plans.js';
 import {rateLimit,recordAttempt} from './_lib/auth.js';
 import {clientIp} from './_lib/http.js';
-import {stripe,stripeConfigured,ensureCustomer,syncPlanPrices,syncPackPrice,upsertSubscription,integrationId,billingMode} from './_lib/stripe.js';
+import {stripe,stripeOrNull,stripeConfigured,ensureCustomer,syncPlanPrices,syncPackPrice,upsertSubscription,integrationId,billingMode,liveSubscriptionOrRetire} from './_lib/stripe.js';
 import {appUrl} from './_lib/mail.js';
 import {prorataRefund} from './_lib/refund.js';
 
@@ -43,7 +43,8 @@ export default route(['GET','POST'],async(req,res)=>{
   const amount=interval==='year'?plan.price_year:plan.price_month;
   if(!(amount>0))throw new HttpError(400,'Ce forfait n’est pas offert avec cette périodicité.');
   const [sub]=await sql`SELECT * FROM app_subscriptions WHERE user_id=${user.id}`;
-  if(sub?.stripe_subscription&&LIVE.includes(sub.status))throw new HttpError(409,'Vous avez déjà un abonnement. Utilisez « Changer de forfait ».',{hasSubscription:true});
+  // Un abonnement introuvable dans le mode courant (abonnement de test après le passage en mode réel) est retiré.
+  if(sub?.stripe_subscription&&LIVE.includes(sub.status)&&await liveSubscriptionOrRetire(sql,sub))throw new HttpError(409,'Vous avez déjà un abonnement. Utilisez « Changer de forfait ».',{hasSubscription:true});
   plan=await syncPlanPrices(sql,plan);
   const price=interval==='year'?plan.stripe_price_year:plan.stripe_price_month;
   const s=await stripe('POST','/checkout/sessions',{mode:'subscription',customer,locale:'fr-CA',...integrationId('abonnement'),line_items:[{price,quantity:1}],allow_promotion_codes:true,
@@ -60,7 +61,8 @@ export default route(['GET','POST'],async(req,res)=>{
   let [plan]=await sql`SELECT * FROM app_plans WHERE id=${String(data.plan||'')} AND active`;
   if(!plan||!((interval==='year'?plan.price_year:plan.price_month)>0))throw new HttpError(404,'Forfait introuvable.');
   plan=await syncPlanPrices(sql,plan);
-  const current=await stripe('GET','/subscriptions/'+sub.stripe_subscription);
+  const current=await liveSubscriptionOrRetire(sql,sub);
+  if(!current)throw new HttpError(400,'Aucun abonnement actif à modifier.');
   const updated=await stripe('POST','/subscriptions/'+sub.stripe_subscription,{items:[{id:current.items.data[0].id,price:interval==='year'?plan.stripe_price_year:plan.stripe_price_month}],proration_behavior:'create_prorations',cancel_at_period_end:false,metadata:{user_id:user.id,plan_id:plan.id}});
   await upsertSubscription(sql,updated);
   return res.status(200).json({ok:true});
@@ -92,7 +94,8 @@ export default route(['GET','POST'],async(req,res)=>{
    await sql`INSERT INTO app_admin_audit(admin_email,action,target,details) VALUES(${user.email},'abonnement.annulation',${user.id},${JSON.stringify({source:sub.source})}::jsonb)`;
    return res.status(200).json({ok:true,refundCents:0});
   }
-  const live=await stripe('GET','/subscriptions/'+sub.stripe_subscription);
+  const live=await liveSubscriptionOrRetire(sql,sub);
+  if(!live)return res.status(200).json(action==='cancel-preview'?{refundCents:0,currency:'cad',paid:false}:{ok:true,refundCents:0});
   const item=live.items?.data?.[0];
   const start=(live.current_period_start??item?.current_period_start)*1000,end=(live.current_period_end??item?.current_period_end)*1000;
   // Dernière facture payée de cet abonnement et son paiement.
@@ -119,7 +122,7 @@ export default route(['GET','POST'],async(req,res)=>{
   return res.status(200).json({ok:true,refundCents,refundError});
  }
  if(action==='portal'){
-  if(!user.stripe_customer)throw new HttpError(400,'Aucun historique de paiement pour ce compte.');
+  if(!user.stripe_customer||!(await stripeOrNull('GET','/customers/'+user.stripe_customer)))throw new HttpError(400,'Aucun historique de paiement pour ce compte.');
   const s=await stripe('POST','/billing_portal/sessions',{customer:user.stripe_customer,locale:'fr-CA',return_url:base+'/app#/abonnement'});
   return res.status(200).json({url:s.url});
  }

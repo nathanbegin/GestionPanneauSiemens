@@ -4,7 +4,7 @@
 // invoice.payment_failed, charge.refunded, charge.dispute.created, radar.early_fraud_warning.created.
 import {getSql} from './_lib/db.js';
 import {HttpError} from './_lib/http.js';
-import {verifyWebhook,upsertSubscription,stripe,invoiceSubscription,userForCustomer} from './_lib/stripe.js';
+import {verifyWebhook,upsertSubscription,stripe,invoiceSubscription,userForCustomer,eventMatchesMode} from './_lib/stripe.js';
 import {grantCredits} from './_lib/plans.js';
 
 // Litiges et alertes de fraude : consignés dans le journal de la console d'administration.
@@ -31,6 +31,8 @@ export default async function handler(req,res){
  let event;
  try{event=verifyWebhook(await rawBody(req),req.headers['stripe-signature']);}
  catch(e){return res.status(e.status||400).json({error:e.message});}
+ // Événement d'un autre mode (test reçu par la production réelle, ou l'inverse) : accusé, sans traitement.
+ if(!eventMatchesMode(event))return res.status(200).json({received:true,ignored:'mode'});
  try{
   const sql=await getSql();
   // Idempotence : Stripe peut renvoyer un même événement.
