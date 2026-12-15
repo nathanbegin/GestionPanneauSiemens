@@ -54,6 +54,7 @@ let card=null,hi=null,spot=null,watching=false,raf=0,grp=[];
 function rectOf(el){
  if(grp.length<2||grp[0]!==el)return el.getBoundingClientRect();
  const rs=grp.filter(x=>x.isConnected).map(x=>x.getBoundingClientRect());
+ if(!rs.length)return el.getBoundingClientRect();
  const l=Math.min(...rs.map(r=>r.left)),t=Math.min(...rs.map(r=>r.top)),r=Math.max(...rs.map(r=>r.right)),b=Math.max(...rs.map(r=>r.bottom));
  return {left:l,top:t,right:r,bottom:b,width:r-l,height:b-t,x:l,y:t};
 }
@@ -67,6 +68,8 @@ export function startTour({from=0,finish}={}){
   watching=true;
   addEventListener('hashchange',()=>setTimeout(check,350));
   addEventListener('resize',()=>{if(hi)setTimeout(()=>positionCard(hi),100);});
+  // Après un défilement (le nôtre ou celui de la personne), la carte se replace hors de l'élément.
+  addEventListener('scroll',()=>{clearTimeout(startTour.s);startTour.s=setTimeout(()=>{if(hi)positionCard(hi);},180);},{passive:true,capture:true});
   new MutationObserver(()=>{clearTimeout(startTour.t);startTour.t=setTimeout(check,120);}).observe(document.body,{childList:true,subtree:true});
  }
  startTour.finish=finish;
@@ -110,6 +113,7 @@ function mark(el){
  const follow=()=>{if(hi!==el)return;moveSpot(el);raf=requestAnimationFrame(follow);};
  follow();
  setTimeout(()=>positionCard(el),reduced()?50:450);
+ setTimeout(()=>positionCard(el),1000);
 }
 // Fait défiler pour que l'élément soit entièrement visible, au-dessus de la carte du tutoriel.
 function bringIntoView(el){
@@ -128,6 +132,7 @@ function moveSpot(el){
 function positionCard(el){
  if(!card||hi!==el)return;
  const r=rectOf(el),W=innerWidth,H=innerHeight,w=card.offsetWidth,ch=card.offsetHeight,m=W<=720?8:16;
+ if(!r.width&&!r.height)return;
  const spots=W<=720?[['b'],['t']]:[['b','l'],['b','r'],['t','r'],['t','l']];
  const over=([v,hz])=>{
   const x=hz==='r'?W-m-w:m,y=v==='t'?m:H-m-ch;
