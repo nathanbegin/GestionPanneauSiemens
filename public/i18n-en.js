@@ -997,7 +997,7 @@ export default [
  ["Sans abonnement", "No subscription"],
  ["Forfaits de panneaux", "Panel packs"],
  ["Pour un besoin ponctuel : des panneaux supplémentaires utilisables avec n’importe quel forfait, y compris le gratuit.", "For a one-off need: extra panels usable with any plan, including the free one."],
- ["Prix en dollars canadiens, taxes en sus (TPS et TVQ). Vos données ne sont jamais supprimées si vous changez de forfait.", "Prices in Canadian dollars, taxes extra (GST and QST). Your data is never deleted if you change plan."],
+ ["Prix en dollars canadiens. Vos données ne sont jamais supprimées si vous changez de forfait.", "Prices in Canadian dollars. Your data is never deleted if you change plan."],
  ["Annulation et remboursement. ", "Cancellation and refunds. "],
  ["Annulation en tout temps depuis « Mon abonnement » : elle prend effet immédiatement, arrête les renouvellements, et vous êtes remboursé au prorata de la période payée non utilisée, sur votre moyen de paiement d’origine. Vos panneaux restent consultables, modifiables et exportables.", "Cancel any time from “My subscription”: it takes effect immediately, stops renewals, and you are refunded pro rata for the unused part of the paid period, to your original payment method. Your panels remain viewable, editable and exportable."],
  ["Conditions d’annulation et de remboursement", "Cancellation and refund terms"],

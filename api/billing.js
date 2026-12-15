@@ -15,7 +15,7 @@ export default route(['GET','POST'],async(req,res)=>{
  if(req.method==='GET'&&action==='plans'){
   const plans=await sql`SELECT * FROM app_plans WHERE active AND public ORDER BY sort,id`;
   const packs=await sql`SELECT * FROM app_packs WHERE active ORDER BY price`;
-  return res.status(200).json({plans:plans.map(planOut),packs:packs.map(packOut),billing:stripeConfigured(),audiences:AUDIENCES,quotaTypes:QUOTA_TYPES,currency:'CAD',taxNote:'Taxes en sus (TPS et TVQ).'});
+  return res.status(200).json({plans:plans.map(planOut),packs:packs.map(packOut),billing:stripeConfigured(),audiences:AUDIENCES,quotaTypes:QUOTA_TYPES,currency:'CAD'});
  }
  const user=await requireUser(req,sql);
  if(req.method==='GET'){

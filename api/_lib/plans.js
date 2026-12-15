@@ -6,7 +6,7 @@ import {HttpError} from './http.js';
 export const FREE_PLAN='gratuit';
 export const QUOTA_TYPES={active:'Panneaux actifs',monthly:'Nouveaux panneaux par mois',yearly:'Nouveaux panneaux par année'};
 export const AUDIENCES={gratuit:'Gratuit',proprietaire:'Propriétaire',gestionnaire:'Gestionnaire d’immeuble',electricien:'Électricien'};
-// Prix en cents (CAD, taxes en sus).
+// Prix en cents (CAD).
 const DEFAULT_PLANS=[
  {id:'gratuit',name:'Gratuit',audience:'gratuit',description:'Pour essayer : toutes les fonctions de base.',price_month:0,price_year:0,quota_type:'active',panel_limit:5,site_limit:2,seats:1,features:{ai:true,aiScans:2,aiLite:true},sort:0},
  {id:'proprietaire',name:'Propriétaire',audience:'proprietaire',description:'Maison, condo, chalet : plus de panneaux et de sites.',price_month:399,price_year:2900,quota_type:'active',panel_limit:10,site_limit:3,seats:1,features:{},sort:10},
