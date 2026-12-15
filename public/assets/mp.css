@@ -1123,3 +1123,21 @@ header.topbar{padding-top:env(safe-area-inset-top,0px)}
  .ai-stage .form-actions>button.primary{order:-1}
 }
 .ai-stage .notice{margin-bottom:12px}
+/* Tutoriel : carte flottante de la visite guidée (démonstration) et élément mis en évidence. */
+.tour-card{position:fixed;left:16px;bottom:calc(16px + var(--safe-bottom));z-index:80;width:min(380px,calc(100vw - 32px));background:#fcfdf9;border:1px solid #c5dd7f;border-radius:16px;box-shadow:0 20px 60px #152d2840;padding:14px 16px 12px;color:var(--ink)}
+.tour-card h3{font-size:17px;margin:6px 0 4px}
+.tour-card p{margin:0 0 10px;font-size:14px}
+.tour-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tour-top .eyebrow{margin:0}
+.tour-x{min-height:0;padding:2px 8px;font-size:15px}
+.tour-bar{height:4px;border-radius:4px;background:var(--soft);overflow:hidden;margin-top:6px}
+.tour-bar i{display:block;height:100%;background:var(--green);transition:width .3s}
+.tour-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.tour-quit{margin:8px 0 0;text-align:right}
+.tour-card.in-dlg{top:calc(12px + var(--safe-top));bottom:auto}
+.tour-hi{outline:3px solid #8ABF92;outline-offset:3px;border-radius:10px;animation:tour-pulse 1.6s ease-in-out infinite}
+@keyframes tour-pulse{0%,100%{box-shadow:0 0 0 0 #8ABF9266}50%{box-shadow:0 0 0 8px #8ABF9200}}
+@media (prefers-reduced-motion:reduce){.tour-hi{animation:none}}
+@media (max-width:720px){.tour-card{left:8px;right:8px;width:auto;bottom:calc(8px + var(--safe-bottom));padding:12px 14px 10px}.tour-card p{font-size:13.5px}.tour-quit{display:none}}
+.notice.tutorial-cta{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px;background:#eef6e2;border-color:#c5dd7f;color:var(--ink);font-size:14px}
+.notice.tutorial-cta p{margin:0;flex:1 1 260px}

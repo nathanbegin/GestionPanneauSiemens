@@ -42,8 +42,9 @@
   <div class="eyebrow">Guide d’utilisation</div>
   <h1>Comment fonctionne <em>Disjonio</em></h1>
   <p class="lead">Une démarche en quatre niveaux, toujours dans le même ordre. Le fil d’Ariane en haut de l’application vous indique à chaque instant où vous êtes.</p>
+  <div class="notice tutorial-cta" id="tutoriel"><p><strong>🎓 Vous préférez voir avant de lire ?</strong> Le tutoriel interactif vous fait faire le tour de l’application en 2 minutes, sur une maison fictive, sans créer de compte.</p><a class="btn primary" href="/app#/demo/tutoriel">Suivre le tutoriel</a></div>
   <nav class="toc" aria-label="Sommaire">
-   <a href="#organisation">Organisation</a><a href="#compte">1. Compte</a><a href="#site">2. Site</a><a href="#panneau">3. Panneau</a><a href="#circuits">4. Circuits</a><a href="#formats">Formats de disjoncteurs</a><a href="#documents">PDF et étiquettes</a><a href="#planification">Planification et charges</a><a href="#pro">Électriciens</a><a href="#mobile">Mobile</a><a href="#faq">Questions</a>
+   <a href="#organisation">Organisation</a><a href="#compte">1. Compte</a><a href="#site">2. Site</a><a href="#panneau">3. Panneau</a><a href="#circuits">4. Circuits</a><a href="#formats">Formats de disjoncteurs</a><a href="#documents">PDF et étiquettes</a><a href="#planification">Planification et charges</a><a href="#pro">Électriciens</a><a href="#partage">Partage</a><a href="#mobile">Mobile et hors ligne</a><a href="#faq">Questions</a>
   </nav>
  </section>
 
@@ -67,7 +68,13 @@
  <p>Depuis « Mes sites », touchez <strong>+ Nouveau site</strong>. Donnez-lui un nom facile à reconnaître (« Maison », « Chalet du lac », « Client Tremblay »), puis l’adresse. Le champ client est facultatif et sert surtout aux électriciens.</p>
 
  <h2 id="panneau">3. Ajouter un panneau</h2>
- <p>Dans le site, touchez <strong>+ Ajouter un panneau</strong>. Les informations demandées :</p>
+ <p>Dans le site, touchez <strong>+ Ajouter un panneau</strong>. Pour un panneau déjà installé, trois façons de le décrire :</p>
+ <ul>
+  <li><strong>📷 Par photo (IA)</strong>, forfaits payants : photographiez le panneau ouvert, l’étiquette du fabricant et le répertoire. L’IA lit les disjoncteurs, vous confirmez, et les circuits peu sûrs restent « À confirmer ».</li>
+  <li><strong>🧭 Mode guidé</strong>, gratuit : l’application pose des questions simples (marque, disjoncteur principal, nombre de positions), puis décrit chaque position avec vous. Le dessin du panneau se construit à chaque réponse.</li>
+  <li><strong>✍️ Saisie manuelle</strong> : le panneau est créé vide, puis vous décrivez chaque disjoncteur.</li>
+ </ul>
+ <p>Les informations du panneau :</p>
  <ul>
   <li><strong>Nom</strong> : « Panneau principal », « Sous-panneau garage »…</li>
   <li><strong>Étiquette (repère)</strong> : un code court inscrit sur le panneau et sur les documents, par exemple <em>P-1</em>, <em>SP-GAR</em>, <em>PD-2</em>.</li>
@@ -128,15 +135,24 @@
  <h2 id="pro">Pour les électriciens</h2>
  <p>Dans « Mon compte », choisissez le profil <strong>Électricien / entrepreneur</strong> et remplissez le nom de l’entreprise, la licence RBQ, le téléphone et le courriel. Ils apparaissent dans l’en-tête « Préparé par » de chaque rapport. Indiquez aussi dans la fiche du panneau la <strong>date du relevé</strong> et la personne qui l’a effectué. Créez un site par client : le nom du client figure sur le rapport.</p>
 
+ <h2 id="partage">Partager et remettre au client</h2>
+ <ul>
+  <li><strong>👥 Partager avec mon équipe</strong> (forfait Électricien Équipe) : sur un site ou un panneau, partagez avec toute l’équipe ou un membre, en lecture seule ou en modification.</li>
+  <li><strong>🤝 Remettre au client</strong> (forfaits Électricien) : donnez au client un accès en consultation, que vous pouvez retirer en tout temps, ou une copie du dossier qui lui appartient. Il reçoit une invitation à l’adresse que vous indiquez.</li>
+  <li><strong>🗑 Corbeille</strong> : un site ou un panneau supprimé reste 30 jours dans la corbeille (page « Mes sites ») avant d’être effacé.</li>
+ </ul>
+
  <h2 id="mobile">Installer sur votre téléphone (iPhone et Android)</h2>
  <p>Disjonio est une application web : une fois installée sur l’écran d’accueil, elle s’ouvre comme une app, avec les mêmes fonctions et le même compte. Rien à télécharger dans l’App Store ou Google Play :</p>
  <ul>
   <li><strong>iPhone / iPad (Safari)</strong> : ouvrez le site, touchez <em>Partager</em> puis <em>Sur l’écran d’accueil</em>.</li>
   <li><strong>Android (Chrome)</strong> : ouvrez le site, menu ⋮ puis <em>Installer l’application</em>.</li>
  </ul>
+ <h3 id="hors-ligne">Sans réseau au sous-sol</h3>
+ <p>Sur la page d’un site, touchez <strong>📥 Rendre disponible hors ligne</strong> avant de descendre. Sans réseau, vous consultez ce site et ses panneaux, et vos changements aux circuits et à la fiche sont gardés sur l’appareil, puis synchronisés au retour du réseau. Les PDF, l’IA, le partage et les photos demandent une connexion.</p>
 
  <h2 id="faq">Questions fréquentes</h2>
- <details class="faq"><summary>Mes données sont-elles privées ?</summary><p>Oui. Chaque site et chaque panneau n’est visible que par le compte qui l’a créé. Les mots de passe sont chiffrés (scrypt) et les liens de téléchargement des PDF expirent après 10 minutes.</p></details>
+ <details class="faq"><summary>Mes données sont-elles privées ?</summary><p>Oui. Chaque site et chaque panneau n’est visible que par le compte qui l’a créé, et par les personnes avec qui vous choisissez de le partager. Les mots de passe sont chiffrés (scrypt) et les liens de téléchargement des PDF expirent après 10 minutes.</p></details>
  <details class="faq"><summary>Mon panneau n’est pas un Siemens. Ça fonctionne ?</summary><p>Oui, toutes les marques sont prises en charge (Siemens, Square D, Eaton, Schneider, Federal Pioneer, etc.). Vous choisissez le nombre de positions de 2 à 84.</p></details>
  <details class="faq"><summary>Je me suis trompé de nombre de positions.</summary><p>Modifiez-le dans l’onglet « Fiche du panneau ». Les positions ajoutées sont vides; une réduction n’est acceptée que si les positions retirées sont vides.</p></details>
  <details class="faq"><summary>Puis-je modifier depuis deux appareils ?</summary><p>Oui. Si le même panneau est modifié en même temps ailleurs, l’application vous avertit au lieu d’écraser les changements, et vous propose de recharger.</p></details>

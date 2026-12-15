@@ -34,6 +34,7 @@ const statusClass=c=>c.vacant?'free vacant':c.status==='Identifié'?'identified'
 const shortText=c=>c.vacant?(c.reserved?'Réservé (expansion)':'Espace inutilisé'):c.status==='Libre'?'Libre':c.label||'';
 const tabNames={panel:'▦ Panneau',list:'☷ Nomenclature',plan:'⚡ Planification et charges',appliances:'🔌 Électroménagers',docs:'📄 Documents et étiquettes',info:'⚙ Fiche du panneau'};
 // Onglets de chaque étape du projet (l'onglet ouvert reste toujours accessible).
+let tourHooks=null;
 
 export async function panelView({id,tab='panel',ctx}){
  const [data,ent]=await Promise.all([api('/api/panels?id='+encodeURIComponent(id)),api('/api/billing').catch(()=>null)]);
@@ -68,6 +69,13 @@ state.rzoom=pref('mp_panel_zoom')==='circuits'?'circuits':'full';state.rmult=[1,
  const body=h('div');
  const saveState=h('span',{class:'save-state',role:'status'});
  root.append(head,tabs,body);
+ // Tutoriel (visite guidée) : changer d'onglet ou ouvrir une fiche sans dépendre du texte affiché (traduit en anglais).
+ // Un seul panneau affiché à la fois : les écouteurs du précédent sont remplacés.
+ tourHooks?.();
+ const onTourTab=e=>{if(tabNames[e.detail])go(e.detail);};
+ const onTourOpen=e=>{const c=e.detail||sortCircuits(panel.circuits).find(x=>!x.vacant&&x.label)?.id;if(c&&!document.querySelector('.circuit-dlg[open]'))openCircuit(c);};
+ addEventListener('mp-panel-tab',onTourTab);addEventListener('mp-panel-open',onTourOpen);
+ tourHooks=()=>{removeEventListener('mp-panel-tab',onTourTab);removeEventListener('mp-panel-open',onTourOpen);};
 
  async function persist(update){
   // Sérialise les écritures pour garder les numéros de révision cohérents.

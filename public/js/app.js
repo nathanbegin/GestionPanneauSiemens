@@ -83,6 +83,7 @@ function crumbs(items){
    !isPro&&h('a',{href:'#/equipe',role:'menuitem'},'👥 Mon équipe'),
    state.user.isAdmin&&h('a',{href:'#/admin',role:'menuitem'},'🛠 Administration'),
    h('a',{href:webUrl('/fonctionnement'),role:'menuitem',target:NATIVE?'_blank':null},'❓ Fonctionnement'),
+   h('a',{href:'#/demo/tutoriel',role:'menuitem'},'🎓 Tutoriel (démonstration)'),
    h('button',{type:'button',role:'menuitem',onclick:()=>feedbackDialog()},'💡 Suggérer une amélioration'),
    h('hr'),
    h('button',{type:'button','data-i18n-skip':'',role:'menuitem',class:'menu-lang',onclick:switchLang},lang==='en'?'Français':'English'),
@@ -90,7 +91,7 @@ function crumbs(items){
   const btn=h('button',{type:'button',class:'ghost','aria-haspopup':'menu','aria-expanded':'false'},h('span',{class:'avatar'+(state.inbox>0?' has-badge':''),title:state.inbox>0?`${state.inbox} invitation(s) en attente`:null,text:(state.user.name||'?').trim().charAt(0).toUpperCase()}),h('span',{class:'uname',text:state.user.name.split(' ')[0]}),h('span',{class:'burger'+(state.inbox>0?' has-badge':'')},icon('menu',26)));
   btn.onclick=e=>{e.stopPropagation();const open=menu.classList.toggle('open');btn.setAttribute('aria-expanded',String(open));};
   parts.push(h('div',{class:'user-menu'},btn,menu));
- }else if(state.demo)parts.push(h('a',{class:'btn primary sm',href:'#/inscription',onclick:leaveDemo},'Créer mon compte gratuit'));
+ }else if(state.demo)parts.push(state.realUser?h('a',{class:'btn sm',href:'/app#/sites',onclick:backToAccount},'Revenir à mon compte'):h('a',{class:'btn primary sm',href:'#/inscription',onclick:leaveDemo},'Créer mon compte gratuit'));
  else parts.push(h('a',{class:'btn sm',href:webUrl('/fonctionnement'),target:NATIVE?'_blank':null},'Fonctionnement'));
  // Langue : FR / EN (le bouton montre la langue vers laquelle on bascule).
  parts.push(h('button',{type:'button',class:'ghost lang-switch','data-i18n-skip':'',title:lang==='en'?'Français':'English','aria-label':lang==='en'?'Passer en français':'Switch to English',onclick:switchLang},lang==='en'?'FR':'EN'));
@@ -152,7 +153,7 @@ function loginView(){
   h('a',{href:'#/mot-de-passe-oublie',class:'small',text:'Mot de passe oublié ?'})],'Se connecter',async f=>{
   const out=await api('/api/auth?action=login',{method:'POST',body:f});await afterAuth(out,'Bon retour, '+out.user.name.split(' ')[0]+' !');});
  ssoButtons().then(b=>b&&form.before(b)); // SSO
- return authCard('Connexion','Retrouvez vos sites et vos panneaux.',form,['Pas encore de compte ? ',h('a',{href:'#/inscription',text:'Créer un compte gratuit'}),' · ',h('a',{href:'#/demo',text:'Essayer la démonstration'})]);
+ return authCard('Connexion','Retrouvez vos sites et vos panneaux.',form,['Pas encore de compte ? ',h('a',{href:'#/inscription',text:'Créer un compte gratuit'}),' · ',h('a',{href:'#/demo',text:'Essayer la démonstration'}),' · ',h('a',{href:'#/demo/tutoriel',text:'Suivre le tutoriel'})]);
 }
 function signupView(){
  const radio=(v,title,desc,checked)=>h('label',{},h('input',{type:'radio',name:'accountType',value:v,checked}),h('span',{},h('b',{text:title}),h('span',{text:desc})));
@@ -210,6 +211,7 @@ async function sitesView(){
   h('div',{class:'ico',text:'🏠'}),h('h2',{text:`Bienvenue, ${first} !`}),h('p',{text:'Commencez par ajouter un site : l’adresse d’une maison, d’un chalet ou d’un client. Vous y ajouterez ensuite ses panneaux électriques.'}),
   h('div',{class:'onboard'},h('div',{},h('b',{text:'1. Un site'}),h('span',{text:'Une adresse (maison, chalet, client).'})),h('div',{},h('b',{text:'2. Ses panneaux'}),h('span',{text:'Principal, sous-panneau du garage…'})),h('div',{},h('b',{text:'3. Les circuits'}),h('span',{text:'Touchez chaque disjoncteur et décrivez-le.'}))),
   h('button',{type:'button',class:'primary lg',onclick:create},'+ Ajouter mon premier site'),
+  h('p',{class:'small muted mt'},'Pas sûr de savoir par où commencer ? ',h('a',{href:'#/demo/tutoriel',text:'Suivez le tutoriel'}),' : 2 minutes sur une maison fictive.'),
   h('p',{class:'small muted mt'},h('button',{type:'button',class:'link',onclick:()=>trashDialog({onRestored:route})},'🗑 Corbeille'),' (sites et panneaux supprimés, récupérables 30 jours)'),
   h('p',{class:'small muted mt'},'Forfait gratuit : 5 panneaux. ',h('a',{href:'#/abonnement',text:'Voir les forfaits'}),'.'),
   h('p',{class:'small muted mt'},'Vous utilisiez l’ancienne version avec une clé d’accès ? ',h('a',{href:'#/compte',text:'Importez vos panneaux'}),'.')));
@@ -310,7 +312,7 @@ async function siteView(id){
    panels.length>0&&h('p',{class:'small'},h('button',{type:'button',class:'link',onclick:()=>{d.close();verifyChoices();}},'Vérifier la charge d’un panneau existant'),' (électroménagers et calcul).')],actions:[{label:'Annuler',kind:'ghost'}]});};
  // Disponible hors ligne : conserve le site et ses panneaux sur cet appareil (consultation sans réseau).
  const dlRec=await getDownload(site.id);
- const offlineBtn=net.offline?null:h('button',{type:'button',onclick:()=>{
+ const offlineBtn=net.offline||state.demo?null:h('button',{type:'button',onclick:()=>{
   const run=async()=>{try{toast('Téléchargement du site…');const r=await downloadSite(site.id,p=>api(p));toast(`Site disponible hors ligne (${r.panels} panneau${r.panels>1?'x':''}).`);route();}catch(e){toast(e.message,7000);}};
   if(!dlRec)return run();
   const d=dialog({title:'Disponible hors ligne',eyebrow:site.name,body:[h('p',{class:'muted',text:`Copie enregistrée ${fmtRelative(dlRec.savedAt)} sur cet appareil. Les PDF, les photos et les modifications exigent une connexion.`})],actions:[{label:'Fermer',kind:'ghost'},{label:'Retirer de cet appareil',kind:'danger',onClick:async()=>{await removeDownload(site.id);toast('Copie hors ligne retirée.');route();}},{label:'Actualiser',kind:'primary',onClick:()=>{run();}}]});
@@ -387,15 +389,26 @@ function accountView(){
 }
 
 // ---------- Routeur ----------
-function leaveDemo(){demo.active=false;demo.handler=null;state.user=null;state.demo=false;document.querySelector('.demo-bar')?.remove();}
+function leaveDemo(){demo.active=false;demo.handler=null;state.user=null;state.demo=false;document.querySelector('.demo-bar')?.remove();import('./tour.js').then(t=>t.stopTour()).catch(()=>{});}
+// Fin de la démonstration pour un compte connecté : on recharge pour retrouver la vraie session.
+function backToAccount(e){e?.preventDefault();import('./tour.js').then(t=>t.stopTour()).catch(()=>{});history.replaceState(null,'','/app#/sites');location.reload();}
+// Tutoriel : chargé à la demande, seulement pendant la démonstration.
+function tourOn(from){import('./tour.js').then(t=>t.startTour({from,finish:state.realUser?{label:'Revenir à mon compte',onClick:backToAccount}:{label:'Créer mon compte gratuit',onClick:()=>{leaveDemo();location.hash='#/inscription';}}}));}
 async function route(){
  const token=++renderToken;
  const [,name='',id='',sub='',extra='']=(location.hash||'#/').replace(/^#/,'').split('/');
  // Démonstration sans inscription : faux serveur en mémoire, données fictives (voir demo.js).
- if(name==='demo'&&!state.user){
-  const m=await import('./demo.js');demo.handler=m.createDemoApi();demo.active=true;state.user=m.DEMO_USER;state.demo=true;state.features={};
-  document.body.prepend(h('div',{class:'demo-bar',role:'status'},'🎬 Démonstration — données fictives, rien n’est enregistré. ',h('a',{href:'#/inscription',onclick:leaveDemo,text:'Créer mon compte gratuit'})));
-  location.replace('#/sites');return;
+ // #/demo/tutoriel : la même démonstration, avec la visite guidée. Un compte connecté peut aussi la suivre :
+ // ses données ne sont pas touchées (tout passe par le faux serveur) et « Revenir à mon compte » recharge l'application.
+ if(name==='demo'&&!state.demo){
+  const m=await import('./demo.js');state.realUser=!!state.user;
+  demo.handler=m.createDemoApi();demo.active=true;state.user=m.DEMO_USER;state.demo=true;state.features={};
+  const tourLink=h('a',{href:'#/sites',onclick:()=>{tourOn(0);},text:'Suivre le tutoriel'});
+  document.body.prepend(h('div',{class:'demo-bar',role:'status'},'🎬 Démonstration — données fictives, rien n’est enregistré. ',tourLink,' · ',
+   state.realUser?h('a',{href:'/app#/sites',onclick:backToAccount,text:'Revenir à mon compte'}):h('a',{href:'#/inscription',onclick:leaveDemo,text:'Créer mon compte gratuit'})));
+  location.replace('#/sites');
+  if(id==='tutoriel')tourOn(0);
+  return;
  }
  if(!state.user&&!publicRoutes.includes(name)){
   if(name&&name!=='sites')sessionStorage.setItem('mp_after_login',location.hash);
