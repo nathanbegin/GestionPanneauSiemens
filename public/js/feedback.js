@@ -51,9 +51,10 @@ export function labelRequestDialog(){
  const platform=window.Capacitor?.getPlatform?.();
  const d=dialog({title:'Demander un format ou une imprimante',eyebrow:'Étiquettes',form:true,
   body:[h('p',{class:'muted',text:'Dites-nous quel format d’étiquettes ou quelle imprimante vous aimeriez utiliser. Votre demande est transmise à l’équipe de Disjonio.'}),
-   h('div',{class:'f'},h('span',{},'Type de demande'),chips),
-   h('label',{class:'f full'},h('span',{},'Format ou modèle'),model),
-   h('label',{class:'f full'},h('span',{},'Commentaire (facultatif)'),comment),err],
+   h('div',{class:'fields'},
+    h('div',{class:'f full'},h('span',{},'Type de demande'),chips),
+    h('label',{class:'f full'},h('span',{},'Format ou modèle'),model),
+    h('label',{class:'f full'},h('span',{},'Commentaire (facultatif)'),comment)),err],
   actions:[{label:'Annuler',kind:'ghost'},{label:'Envoyer la demande',kind:'primary',submit:true}]});
  d.form.addEventListener('submit',async ev=>{
   ev.preventDefault();err.textContent='';
