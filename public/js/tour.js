@@ -34,13 +34,13 @@ export const STEPS=[
   target:'.breakers .breaker, .real-wrap',go:()=>{toPanel();closeEditor();setTimeout(()=>tab('panel'),200);},done:editorOpen,next:'Ouvrir sa fiche'},
  {title:'5. La fiche d’un disjoncteur',
   text:'Désignation, pièce, calibre (le chiffre sur la manette), protection DDFT ou anti-arc, notes et statut. Devant le panneau, coupez un disjoncteur à la fois, notez ce qui s’éteint, puis « Enregistrer et suivant » passe au suivant.',
-  target:'dialog.circuit-dlg[open] .next-btn',go:()=>{toPanel();setTimeout(()=>dispatchEvent(new CustomEvent('mp-panel-open')),300);}},
+  target:'dialog.circuit-dlg.side[open], dialog.circuit-dlg[open]:not(.side) .next-btn',go:()=>{toPanel();setTimeout(()=>dispatchEvent(new CustomEvent('mp-panel-open')),300);}},
  {title:'6. La nomenclature',
   text:'Tous les circuits en liste. La recherche trouve un circuit par pièce, appareil ou numéro : essayez « garage ». Sur ordinateur, la désignation et la pièce se modifient directement dans la liste.',
   target:'.toolbar-row .search',go:()=>{toPanel();closeEditor();setTimeout(()=>tab('list'),200);}},
  {title:'7. PDF et étiquettes',
   text:'Ici, vous produisez l’aide-mémoire à fixer dans la porte du panneau, le rapport PDF complet et la feuille d’étiquettes Avery 5160 (une par circuit). Dans la démonstration, un exemple de rapport s’ouvre.',
-  target:'.doc-card',go:()=>{toPanel();closeEditor();setTimeout(()=>tab('docs'),200);}},
+  target:'.docs > .doc-card:nth-child(-n+2), .docs > .doc-card:has(.doc-more)',group:true,go:()=>{toPanel();closeEditor();setTimeout(()=>tab('docs'),200);}},
  {title:'8. Les autres onglets',
   text:'⚡ Planification et charges : calcul de charge et liste de matériel (forfaits Électricien). 🔌 Électroménagers : les gros appareils et leur circuit. ⚙ Fiche du panneau : marque, calibre principal, positions et panneau qui l’alimente.',
   target:'.tabs',go:()=>{toPanel();closeEditor();}},
@@ -49,7 +49,14 @@ export const STEPS=[
   last:true},
 ];
 
-let card=null,hi=null,spot=null,watching=false,raf=0;
+let card=null,hi=null,spot=null,watching=false,raf=0,grp=[];
+// Rectangle à mettre en valeur : l’élément, ou l’union d’un groupe (ex. plusieurs cartes de documents).
+function rectOf(el){
+ if(grp.length<2||grp[0]!==el)return el.getBoundingClientRect();
+ const rs=grp.filter(x=>x.isConnected).map(x=>x.getBoundingClientRect());
+ const l=Math.min(...rs.map(r=>r.left)),t=Math.min(...rs.map(r=>r.top)),r=Math.max(...rs.map(r=>r.right)),b=Math.max(...rs.map(r=>r.bottom));
+ return {left:l,top:t,right:r,bottom:b,width:r-l,height:b-t,x:l,y:t};
+}
 export const tourStep=()=>{try{const v=sessionStorage.getItem(KEY);return v==null?-1:Number(v);}catch{return -1;}};
 const setStep=i=>{try{i<0?sessionStorage.removeItem(KEY):sessionStorage.setItem(KEY,String(i));}catch{}};
 
@@ -106,21 +113,21 @@ function mark(el){
 }
 // Fait défiler pour que l'élément soit entièrement visible, au-dessus de la carte du tutoriel.
 function bringIntoView(el){
- const r=el.getBoundingClientRect(),room=innerHeight-(card?.offsetHeight||0)-40;
+ const r=rectOf(el),room=innerHeight-(card?.offsetHeight||0)-40;
  const visible=r.top>=70&&r.bottom<=innerHeight-10;
  if(visible)return;
  el.scrollIntoView({block:r.height>room?'start':'center',behavior:reduced()?'auto':'smooth'});
 }
 function moveSpot(el){
  if(!spot)return;
- const r=el.getBoundingClientRect(),pad=8;
+ const r=rectOf(el),pad=8;
  if(!r.width&&!r.height){spot.style.opacity='0';return;}
  Object.assign(spot.style,{opacity:'1',left:r.left-pad+'px',top:r.top-pad+'px',width:r.width+pad*2+'px',height:r.height+pad*2+'px'});
 }
 // Met la carte dans le coin qui cache le moins l'élément montré.
 function positionCard(el){
  if(!card||hi!==el)return;
- const r=el.getBoundingClientRect(),W=innerWidth,H=innerHeight,w=card.offsetWidth,ch=card.offsetHeight,m=W<=720?8:16;
+ const r=rectOf(el),W=innerWidth,H=innerHeight,w=card.offsetWidth,ch=card.offsetHeight,m=W<=720?8:16;
  const spots=W<=720?[['b'],['t']]:[['b','l'],['b','r'],['t','r'],['t','l']];
  const over=([v,hz])=>{
   const x=hz==='r'?W-m-w:m,y=v==='t'?m:H-m-ch;
@@ -136,7 +143,9 @@ function positionCard(el){
 }
 function highlight(){
  const s=STEPS[tourStep()];
- const el=s?.target?[...document.querySelectorAll(s.target)].find(x=>x.getClientRects().length):null;
+ const all=s?.target?[...document.querySelectorAll(s.target)].filter(x=>x.getClientRects().length):[];
+ grp=s?.group?all:[];
+ const el=all[0];
  mark(el||null);
 }
 function render(first){
