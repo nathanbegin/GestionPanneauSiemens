@@ -1136,9 +1136,16 @@ header.topbar{padding-top:env(safe-area-inset-top,0px)}
 .tour-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 .tour-quit{margin:8px 0 0;text-align:right}
 .tour-card.in-dlg{top:calc(12px + var(--safe-top));bottom:auto}
-.tour-hi{outline:3px solid #8ABF92;outline-offset:3px;border-radius:10px;animation:tour-pulse 1.6s ease-in-out infinite}
-@keyframes tour-pulse{0%,100%{box-shadow:0 0 0 0 #8ABF9266}50%{box-shadow:0 0 0 8px #8ABF9200}}
-@media (prefers-reduced-motion:reduce){.tour-hi{animation:none}}
+.tour-hi{scroll-margin:90px 0 24px}
+/* Projecteur : assombrit l'écran sauf l'élément montré, encadré en vert */
+.tour-spot{position:fixed;z-index:79;pointer-events:none;border-radius:14px;box-shadow:0 0 0 200vmax #0f221d99;outline:3px solid #8ABF92;outline-offset:0;transition:opacity .2s;animation:tour-pulse 1.6s ease-in-out infinite}
+@keyframes tour-pulse{0%,100%{outline-color:#8ABF92}50%{outline-color:#c5dd7f}}
+@media (prefers-reduced-motion:reduce){.tour-spot{animation:none;transition:none}}
 @media (max-width:720px){.tour-card{left:8px;right:8px;width:auto;bottom:calc(8px + var(--safe-bottom));padding:12px 14px 10px}.tour-card p{font-size:13.5px}.tour-quit{display:none}}
+/* Coin choisi pour ne pas cacher l'élément montré */
+.tour-card.pos-t{top:calc(16px + var(--safe-top));bottom:auto}
+.tour-card.pos-b{bottom:calc(16px + var(--safe-bottom));top:auto}
+.tour-card.pos-r{left:auto;right:16px}
+@media (max-width:720px){.tour-card.pos-t{top:calc(8px + var(--safe-top))}.tour-card.pos-b{bottom:calc(8px + var(--safe-bottom))}}
 .notice.tutorial-cta{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px;background:#eef6e2;border-color:#c5dd7f;color:var(--ink);font-size:14px}
 .notice.tutorial-cta p{margin:0;flex:1 1 260px}
