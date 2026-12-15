@@ -410,6 +410,8 @@ async function route(){
   if(id==='tutoriel')tourOn(0);
   return;
  }
+ // Déjà en démonstration (ex. « 🎓 Tutoriel » choisi pendant la démo) : le tutoriel repart du début.
+ if(name==='demo'){location.replace('#/sites');if(id==='tutoriel')tourOn(0);return;}
  if(!state.user&&!publicRoutes.includes(name)){
   if(name&&name!=='sites')sessionStorage.setItem('mp_after_login',location.hash);
   location.replace('#/connexion');return;

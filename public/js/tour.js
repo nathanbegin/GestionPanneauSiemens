@@ -115,7 +115,7 @@ function mark(el){
 function bringIntoView(el){
  const r=rectOf(el),room=innerHeight-(card?.offsetHeight||0)-40;
  const visible=r.top>=70&&r.bottom<=innerHeight-10;
- if(visible)return;
+ if(visible||getComputedStyle(el).position==='fixed')return;
  el.scrollIntoView({block:r.height>room?'start':'center',behavior:reduced()?'auto':'smooth'});
 }
 function moveSpot(el){
