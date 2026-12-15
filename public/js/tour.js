@@ -33,7 +33,7 @@ export const STEPS=[
   text:'Désignation, pièce, calibre (le chiffre sur la manette), protection DDFT ou anti-arc, notes et statut. Devant le panneau, coupez un disjoncteur à la fois, notez ce qui s’éteint, puis « Enregistrer et suivant » passe au suivant.',
   target:'dialog.circuit-dlg[open] .next-btn',go:()=>{toPanel();setTimeout(()=>dispatchEvent(new CustomEvent('mp-panel-open')),300);}},
  {title:'5. La nomenclature',
-  text:'Tous les circuits en liste. La recherche trouve un circuit par pièce, appareil ou numéro : essayez « sécheuse ». Sur ordinateur, la désignation et la pièce se modifient directement dans la liste.',
+  text:'Tous les circuits en liste. La recherche trouve un circuit par pièce, appareil ou numéro : essayez « garage ». Sur ordinateur, la désignation et la pièce se modifient directement dans la liste.',
   target:'.toolbar-row .search',go:()=>{toPanel();closeEditor();setTimeout(()=>tab('list'),200);}},
  {title:'6. PDF et étiquettes',
   text:'Ici, vous produisez l’aide-mémoire à fixer dans la porte du panneau, le rapport PDF complet et la feuille d’étiquettes Avery 5160 (une par circuit). Dans la démonstration, un exemple de rapport s’ouvre.',
