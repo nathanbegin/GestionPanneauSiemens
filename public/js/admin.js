@@ -222,7 +222,7 @@ async function suggestions(){
    note.value=f.admin_note||'';
    const saveBtn=h('button',{type:'button',class:'sm primary',onclick:async()=>{saveBtn.disabled=true;try{await api('/api/admin?action=feedback-update',{method:'POST',body:{id:f.id,status:status.value,note:note.value}});toast('Suggestion mise à jour.');await load();}catch(e){toast(e.message);saveBtn.disabled=false;}}},'Enregistrer');
    return h('article',{class:'card fb-item fb-'+f.status},
-    h('div',{class:'fb-head'},h('span',{class:'badge '+(f.category==='Problème'?'warn':''),text:f.category}),
+    h('div',{class:'fb-head'},h('span',{class:'badge '+(f.category==='Problème'?'warn':f.category==='Étiquettes'?'shared':''),text:f.category==='Étiquettes'?'🏷 Étiquettes':f.category}),
      h('b',{},f.user_id?h('a',{href:'#/admin/abonne/'+f.user_id,text:f.name||f.email}):(f.name||f.email||'Compte supprimé')),
      h('span',{class:'small muted',text:[f.email,new Date(f.created_at).toLocaleString((globalThis.MP_LOCALE||'fr-CA')),f.client!=='web'?f.client:'',f.app_version&&'v'+f.app_version].filter(Boolean).join(' · ')})),
     h('p',{class:'fb-msg',text:f.message}),
@@ -231,7 +231,7 @@ async function suggestions(){
   };
   box.replaceChildren(
    h('div',{class:'card form-card'},h('h2',{text:'Suggestions d’amélioration'}),
-    h('p',{class:'small muted',text:'Envoyées par les utilisateurs depuis le menu de leur compte (« 💡 Suggérer une amélioration »). Le statut et la note interne ne sont visibles que par l’administration.'}),tabsBar),
+    h('p',{class:'small muted',text:'Envoyées par les utilisateurs depuis le menu de leur compte (« 💡 Suggérer une amélioration ») ou, pour les demandes de format d’étiquettes ou d’imprimante (🏷), depuis l’onglet Documents et étiquettes d’un panneau. Le statut et la note interne ne sont visibles que par l’administration.'}),tabsBar),
    ...(d.items.length?d.items.map(item):[h('p',{class:'card muted',text:'Aucune suggestion dans cette catégorie.'})]));
  }
  await load();

@@ -3,7 +3,7 @@ import {createHash,timingSafeEqual} from 'node:crypto';
 import {getSql} from './_lib/db.js';
 import {route,body,HttpError,clientIp} from './_lib/http.js';
 import {requireUser,publicUser,verifyPassword,hashPassword,checkPassword,newId,rateLimit,recordAttempt,clearSessionCookie,readToken} from './_lib/auth.js';
-import {normalize,highestPosition,resize,FEEDBACK_CATEGORIES} from '../public/model.js';
+import {normalize,highestPosition,resize,FEEDBACK_CATEGORIES,LABEL_REQUEST_CATEGORY} from '../public/model.js';
 import {decodeLogo} from './_lib/pdf.js';
 import {entitlement} from './_lib/plans.js';
 import {adminEmails} from './_lib/auth.js';
@@ -76,7 +76,7 @@ export default route(['GET','PUT','POST','DELETE'],async(req,res)=>{
  if(req.method==='POST'&&action==='feedback'){
   // Suggestion d'amélioration : 10 envois par heure au maximum.
   await rateLimit(sql,'fb:'+user.id,10,60);
-  const category=FEEDBACK_CATEGORIES.includes(data.category)?data.category:'Suggestion';
+  const category=[...FEEDBACK_CATEGORIES,LABEL_REQUEST_CATEGORY].includes(data.category)?data.category:'Suggestion';
   const message=s(data.message,3000);
   if(message.length<5)throw new HttpError(400,'Décrivez votre suggestion en quelques mots.');
   const client=['web','ios','android'].includes(data.client)?data.client:'web';

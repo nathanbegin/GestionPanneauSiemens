@@ -2,7 +2,7 @@
 // Un panneau comporte N positions numérotées (impaires à gauche, paires à droite).
 // Chaque position a deux demi-emplacements A et B (disjoncteurs jumelés / tandem).
 import {LOAD_CATEGORIES,VOLTAGES,WIRE_TABLE,WIRE_TYPES,FAMILY_IDS,PANEL_STATES,SERVICE_CONDUCTORS,SERVICE_MATERIALS,SERVICE_ROUTES,STAGE_IDS,stageFromState} from './catalog.js';
-export const APP_VERSION='2.64.0';
+export const APP_VERSION='2.65.0';
 export const usages=['Éclairage','Prises','Électroménager','Chauffage','Extérieur','Autre','Chauffe-eau','Climatisation','Borne de recharge','Sous-panneau'];
 export const usageOrder=['Éclairage','Prises','Électroménager','Chauffage','Chauffe-eau','Climatisation','Borne de recharge','Sous-panneau','Extérieur','Autre'];
 export const states=['À confirmer','Identifié','Libre','Non visible'];
@@ -14,6 +14,9 @@ export const breakerFormats={single:'Unipolaire · 1 position',double:'Bipolaire
 export const MIN_POSITIONS=2,MAX_POSITIONS=84,LEGACY_POSITIONS=40;
 // Suggestions d'amélioration envoyées par les utilisateurs (console d'administration → Suggestions).
 export const FEEDBACK_CATEGORIES=['Suggestion','Problème','Question','Autre'];
+// Demande de prise en charge d'un format d'étiquettes ou d'une imprimante (onglet Documents et étiquettes d'un panneau).
+export const LABEL_REQUEST_CATEGORY='Étiquettes';
+export const LABEL_REQUEST_KINDS=['Format d’étiquettes','Imprimante'];
 export const FEEDBACK_STATUSES={nouveau:'Nouvelle','a-l-etude':'À l’étude',planifie:'Planifiée',fait:'Faite',refuse:'Refusée'};
 
 const emptyCircuit=(id,slots)=>({id,slots,label:'',room:'',usage:'Autre',amps:null,status:'À confirmer',notes:'',exceptions:''});

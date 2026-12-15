@@ -237,6 +237,7 @@ dl.facts dd{margin:0;font-weight:500;overflow-wrap:anywhere}
 .doc-card p{color:var(--muted);font-size:14px;margin:0;flex:1}
 .doc-card .ico{font-size:26px}
 .doc-card .opts{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
+.doc-card .doc-more{font-size:13px;color:var(--muted)}
 .doc-card select{border:1px solid var(--line);border-radius:8px;padding:7px;background:#fff}
 .form-card{padding:24px;max-width:860px}
 .form-section{border:0;padding:0;margin:0 0 22px}
