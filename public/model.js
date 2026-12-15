@@ -2,7 +2,7 @@
 // Un panneau comporte N positions numérotées (impaires à gauche, paires à droite).
 // Chaque position a deux demi-emplacements A et B (disjoncteurs jumelés / tandem).
 import {LOAD_CATEGORIES,VOLTAGES,WIRE_TABLE,WIRE_TYPES,FAMILY_IDS,PANEL_STATES,SERVICE_CONDUCTORS,SERVICE_MATERIALS,SERVICE_ROUTES,STAGE_IDS,stageFromState} from './catalog.js';
-export const APP_VERSION='2.67.0';
+export const APP_VERSION='2.68.0';
 export const usages=['Éclairage','Prises','Électroménager','Chauffage','Extérieur','Autre','Chauffe-eau','Climatisation','Borne de recharge','Sous-panneau'];
 export const usageOrder=['Éclairage','Prises','Électroménager','Chauffage','Chauffe-eau','Climatisation','Borne de recharge','Sous-panneau','Extérieur','Autre'];
 export const states=['À confirmer','Identifié','Libre','Non visible'];
@@ -391,3 +391,35 @@ export const calcAssumptions=rep=>[
  'Les résultats reposent sur les renseignements saisis et sur les appareils reliés à un circuit.',
 ];
 export const CALC_LIMITS='Estimation fournie à titre indicatif : ce n’est ni une inspection, ni une certification de conformité, ni une autorisation de réaliser des travaux. Faites-la valider par une personne qualifiée avant d’agir.';
+
+// ---------- Profil d'entreprise (électriciens / entrepreneurs) ----------
+export const WORKER_ROLES=['Maître électricien','Compagnon','Apprenti','Estimateur','Gestionnaire','Autre'];
+export const MAX_WORKERS=50;
+/** Licence RBQ : 10 chiffres, écrits 1234-5678-90. Renvoie '' si vide, null si le numéro n'a pas 10 chiffres. */
+export function formatRbq(v){
+ const s=String(v??'').trim();if(!s)return '';
+ const d=s.replace(/[\s.\-–—]/g,'');
+ if(!/^\d{10}$/.test(d))return null;
+ return `${d.slice(0,4)}-${d.slice(4,8)}-${d.slice(8)}`;
+}
+/** Travailleurs de l'entreprise : nom (obligatoire) et fonction. */
+export function cleanWorkers(list){
+ if(!Array.isArray(list))return [];
+ return list.map(w=>({name:String(w?.name??'').trim().slice(0,80),role:String(w?.role??'').trim().slice(0,60)})).filter(w=>w.name).slice(0,MAX_WORKERS);
+}
+/** État du profil d'entreprise : éléments remplis, et s'il faut encore rappeler de le terminer. */
+export function companyProfileStatus(user){
+ const p=user?.profile||{},b=user?.brand||{};
+ const items=[
+  {key:'company',label:'Nom de l’entreprise',step:1,done:!!String(p.company||'').trim()},
+  {key:'rbq',label:'Licence RBQ',step:1,done:!!formatRbq(p.licence)},
+  {key:'contact',label:'Téléphone ou courriel',step:1,done:!!(String(p.phone||'').trim()||String(p.proEmail||'').trim())},
+  {key:'logo',label:'Logo',step:2,done:!!b.logo},
+  {key:'colors',label:'Couleurs',step:2,done:!!b.colors},
+  {key:'workers',label:'Travailleurs',step:3,done:cleanWorkers(p.workers).length>0},
+ ];
+ const done=items.filter(i=>i.done).length,state=p.companySetup?.state||'';
+ // Terminé : tout est rempli, ou l'électricien a fini l'assistant avec au moins l'entreprise et la licence.
+ const complete=done===items.length||(state==='done'&&items[0].done&&items[1].done);
+ return {items,done,total:items.length,complete,state};
+}

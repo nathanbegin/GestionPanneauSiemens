@@ -10,6 +10,12 @@ import {voltsOf,voltageLabel,siteBipolar,UNIPOLAR_VOLTS} from '../voltage.js';
 import {usageOrder,states,ampsList,protections,panelKinds,voltages,breakerFormats,designation,formatOf,reshape,validate,isLinkedPair,groupCandidates,groupCircuits,ungroupCircuit,tagGroups,panelTitle,MAX_POSITIONS} from '../model.js';
 
 const input=(name,value,attrs={})=>h('input',{name,value:value??'',...attrs});
+// Noms proposés pour « Relevé effectué par » (personne connectée et travailleurs de l'entreprise).
+export function setTeamNames(list){
+ let dl=document.getElementById('surveyors');
+ if(!dl){dl=h('datalist',{id:'surveyors'});document.body.append(dl);}
+ dl.replaceChildren(...(Array.isArray(list)?list:[]).map(n=>h('option',{value:n})));
+}
 const area=(name,value,attrs={})=>{const t=h('textarea',{name,rows:3,...attrs});t.value=value??'';return t;};
 const err=()=>h('p',{class:'error',role:'alert'});
 // Affiche une erreur ; un dépassement de forfait propose de voir les forfaits.
@@ -74,7 +80,7 @@ export function panelFields(panel={},siblings=[],{library=false,defaultBipolar=2
   serviceFieldset(d,fed),
   h('fieldset',{class:'form-section'},h('legend',{text:'Relevé'}),h('div',{class:'fields'},
    field('Date du relevé',input('surveyDate',d.surveyDate,{type:'date'})),
-   field('Relevé effectué par',input('surveyedBy',d.surveyedBy,{maxlength:100,placeholder:'Nom de la personne'})),
+   field('Relevé effectué par',input('surveyedBy',d.surveyedBy,{maxlength:100,placeholder:'Nom de la personne',list:'surveyors',autocomplete:'off'})),
    field('Notes sur le panneau',area('notes',d.notes,{maxlength:2000,placeholder:'État, particularités, mise à la terre…'}),{full:true})))),
  ];
 }

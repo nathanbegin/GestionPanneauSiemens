@@ -1149,3 +1149,29 @@ header.topbar{padding-top:env(safe-area-inset-top,0px)}
 @media (max-width:720px){.tour-card.pos-t{top:calc(8px + var(--safe-top))}.tour-card.pos-b{bottom:calc(8px + var(--safe-bottom))}}
 .notice.tutorial-cta{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px;background:#eef6e2;border-color:#c5dd7f;color:var(--ink);font-size:14px}
 .notice.tutorial-cta p{margin:0;flex:1 1 260px}
+/* Profil d'entreprise (électriciens) : assistant, rappel sur « Mes sites », carte de « Mon compte ». */
+.container.company-wizard{max-width:760px}
+.company-intro{font-size:16px;color:var(--ink);max-width:640px}
+.company-steps{list-style:none;display:flex;flex-wrap:wrap;gap:6px 18px;padding:0;margin:0 0 14px;font-size:14px}
+.company-steps li .link{color:var(--muted);text-decoration:none}
+.company-steps li.past .link{color:var(--green,#226a51)}
+.company-steps li.on .link{color:var(--ink);font-weight:800;text-decoration:underline;text-underline-offset:4px}
+.company-actions{align-items:center}
+.company-actions .spacer{flex:1}
+.hint.error{color:var(--danger)}
+.worker-list{display:grid;gap:8px;margin:10px 0}
+.worker-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:8px;align-items:center}
+.company-progress{display:block;max-width:420px;margin:8px 0 2px}
+.company-nudge{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px 16px;margin:0 0 16px;border-color:#cfe0d4;background:#f4faf5}
+.company-nudge .cn-text{display:grid;gap:3px;flex:1;min-width:240px}
+.company-nudge .page-actions{width:auto}
+.company-checklist{list-style:none;padding:0;margin:10px 0 0;display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--muted)}
+.company-checklist li.ok{color:var(--green,#226a51)}
+.menu .todo-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#c9944b;margin-left:8px}
+@media (max-width:720px){
+ .worker-row{grid-template-columns:minmax(0,1fr) auto}
+ .worker-row select{grid-column:1;grid-row:2}
+ .company-actions .spacer{display:none}
+ .company-actions>button{width:100%}
+ .company-actions>button.primary{order:-1}
+}

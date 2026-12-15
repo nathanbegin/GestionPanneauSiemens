@@ -24,11 +24,11 @@ export function resizeLogo(file){
  });
 }
 
-export function brandingCard(){
+export function brandingCard({onSaved}={}){
  const card=h('div',{class:'card form-card'},h('p',{class:'muted',text:'Chargement de la personnalisation…'}));
- api('/api/account?action=branding').then(({branding,allowed,footers,legal})=>render(branding||{},allowed,footers||[],legal)).catch(e=>card.replaceChildren(h('p',{class:'error',text:e.message})));
- function render(b,allowed,models=[],legal=''){
-  if(!allowed){
+ api('/api/account?action=branding').then(({branding,allowed,editable,footers,legal})=>render(branding||{},allowed,footers||[],legal,editable)).catch(e=>card.replaceChildren(h('p',{class:'error',text:e.message})));
+ function render(b,allowed,models=[],legal='',editable=allowed){
+  if(!allowed&&!editable){
    card.replaceChildren(h('fieldset',{class:'form-section'},h('legend',{text:'Documents à l’image de votre entreprise'}),
     h('p',{class:'muted',text:'Ajoutez votre logo, vos couleurs et un pied de page à tous les PDF (rapports, aide-mémoire, bilans, notes de calcul, étiquettes).'}),
     h('a',{class:'btn primary',href:'#/abonnement'},'Inclus dans les forfaits Électricien')));
@@ -62,6 +62,7 @@ export function brandingCard(){
   const form=h('form',{class:'',novalidate:true},
    h('fieldset',{class:'form-section'},h('legend',{text:'Documents à l’image de votre entreprise'}),
     h('p',{class:'small muted',text:'Votre logo et vos couleurs remplacent l’en-tête Disjonio sur tous les PDF. Le logo du fabricant du panneau reste affiché à droite.'}),
+    allowed?null:h('p',{class:'notice info'},'Vous pouvez préparer votre image de marque dès maintenant. Elle s’appliquera à vos PDF et à vos étiquettes avec un forfait Électricien. ',h('a',{href:'#/abonnement',text:'Voir les forfaits'}),'.'),
     preview,
     h('div',{class:'fields'},
      h('div',{class:'f'},h('span',{},'Logo'),h('div',{class:'page-actions'},h('label',{class:'btn',for:'brandLogo'},'Choisir une image…'),file,removeBtn),h('span',{class:'hint',text:'PNG avec fond transparent idéalement. Redimensionné automatiquement.'})),
@@ -78,8 +79,9 @@ export function brandingCard(){
    ev.preventDefault();err.textContent='';
    try{
     const custom=primary.value!==DEFAULTS.primary||accent.value!==DEFAULTS.accent;const th=tableHead.value!==(primary.value)&&!(tableHead.value===DEFAULTS.primary&&!custom);
-    await api('/api/account?action=branding',{method:'PUT',body:{primary:custom?primary.value:'',accent:custom?accent.value:'',tableHead:th?tableHead.value:'',footer:footer.value,footerId:model.value,logo}});
-    toast('Personnalisation enregistrée : elle s’applique aux prochains PDF.');
+    const out=await api('/api/account?action=branding',{method:'PUT',body:{primary:custom?primary.value:'',accent:custom?accent.value:'',tableHead:th?tableHead.value:'',footer:footer.value,footerId:model.value,logo}});
+    onSaved?.(out);
+    toast(allowed?'Personnalisation enregistrée : elle s’applique aux prochains PDF.':'Personnalisation enregistrée. Elle s’appliquera à vos PDF avec un forfait Électricien.');
    }catch(e){err.textContent=e.message;}
   });
   card.replaceChildren(form);refresh();

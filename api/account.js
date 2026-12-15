@@ -3,7 +3,7 @@ import {createHash,timingSafeEqual} from 'node:crypto';
 import {getSql} from './_lib/db.js';
 import {route,body,HttpError,clientIp} from './_lib/http.js';
 import {requireUser,publicUser,verifyPassword,hashPassword,checkPassword,newId,rateLimit,recordAttempt,clearSessionCookie,readToken} from './_lib/auth.js';
-import {normalize,highestPosition,resize,FEEDBACK_CATEGORIES,LABEL_REQUEST_CATEGORY} from '../public/model.js';
+import {normalize,highestPosition,resize,FEEDBACK_CATEGORIES,LABEL_REQUEST_CATEGORY,formatRbq,cleanWorkers} from '../public/model.js';
 import {decodeLogo} from './_lib/pdf.js';
 import {entitlement} from './_lib/plans.js';
 import {adminEmails} from './_lib/auth.js';
@@ -13,8 +13,16 @@ import {teamAction} from './_lib/team.js';
 import {shareAction} from './_lib/shares.js';
 
 const s=(v,max)=>String(v??'').trim().slice(0,max);
-function cleanProfile(p={}){
- return {lang:p.lang==='en'?'en':'fr',accountType:p.accountType==='pro'?'pro':'particulier',company:s(p.company,120),licence:s(p.licence,60),phone:s(p.phone,40),proEmail:s(p.proEmail,200),address:s(p.address,200)};
+function cleanProfile(p={},prev={}){
+ const out={lang:p.lang==='en'?'en':'fr',accountType:p.accountType==='pro'?'pro':'particulier',company:s(p.company,120),licence:s(p.licence,60),phone:s(p.phone,40),proEmail:s(p.proEmail,200),address:s(p.address,200)};
+ // Licence RBQ : vérifiée seulement quand elle change (les profils existants ne sont pas bloqués).
+ if(out.licence&&out.licence!==String(prev.licence||'')){const f=formatRbq(out.licence);if(f===null)throw new HttpError(400,'Le numéro de licence RBQ compte 10 chiffres (ex. 1234-5678-90).');out.licence=f;}
+ // Travailleurs et avancement du profil d'entreprise : conservés quand le formulaire ne les envoie pas.
+ out.workers=p.workers===undefined?cleanWorkers(prev.workers):cleanWorkers(p.workers);
+ const st=p.companySetup?.state;
+ if(['later','done'].includes(st))out.companySetup={state:st,at:st===prev.companySetup?.state&&prev.companySetup?.at||new Date().toISOString()};
+ else if(prev.companySetup)out.companySetup=prev.companySetup;
+ return out;
 }
 const same=(a,b)=>{const h=v=>createHash('sha256').update(String(v)).digest();return timingSafeEqual(h(a),h(b));};
 
@@ -27,11 +35,13 @@ export default route(['GET','PUT','POST','DELETE'],async(req,res)=>{
  if(action.startsWith('team')){const r=await teamAction(sql,req,res,user,action,req.method==='GET'?{}:body(req));if(r!==false)return r;}
  // Image de marque des PDF (logo, couleurs, pied de page).
  const canBrand=async()=>adminEmails().includes(user.email)||!!(await entitlement(sql,user.id)).plan.features?.branding;
- if(req.method==='GET'&&action==='branding'){const ps=await loadPdfSettings(sql);return res.status(200).json({branding:user.branding||{},allowed:await canBrand(),footers:(ps.footers||[]).map(({id,label,text})=>({id,label,text})),legal:ps.legal||''});}
+ // Un compte électricien peut préparer son image de marque dès l'inscription ; elle s'applique aux PDF avec un forfait qui l'inclut (api/report.js).
+ const canEditBrand=async()=>user.profile?.accountType==='pro'||await canBrand();
+ if(req.method==='GET'&&action==='branding'){const ps=await loadPdfSettings(sql);return res.status(200).json({branding:user.branding||{},allowed:await canBrand(),editable:await canEditBrand(),footers:(ps.footers||[]).map(({id,label,text})=>({id,label,text})),legal:ps.legal||''});}
  if(req.method==='GET')return res.status(200).json({user:publicUser(user)});
  const data=body(req);
  if(req.method==='PUT'&&action==='branding'){
-  if(!await canBrand())throw new HttpError(402,'La personnalisation des documents est incluse dans les forfaits Électricien.',{quota:true});
+  if(!await canEditBrand())throw new HttpError(402,'La personnalisation des documents est incluse dans les forfaits Électricien.',{quota:true});
   const color=v=>{const c=String(v||'').trim();if(!c)return '';if(!/^#[0-9a-fA-F]{6}$/.test(c))throw new HttpError(400,'Couleur invalide (format #RRVVBB).');return c.toLowerCase();};
   const branding={primary:color(data.primary),accent:color(data.accent),tableHead:color(data.tableHead),footer:s(data.footer,140),footerId:s(data.footerId,40)};
   if(branding.footerId){const ps=await loadPdfSettings(sql);if(!(ps.footers||[]).some(f=>f.id===branding.footerId))throw new HttpError(400,'Modèle de pied de page introuvable.');}
@@ -43,7 +53,7 @@ export default route(['GET','PUT','POST','DELETE'],async(req,res)=>{
    branding.logo=String(data.logo);
   }
   const [u]=await sql`UPDATE app_users SET branding=${JSON.stringify(branding)}::jsonb,updated_at=now() WHERE id=${user.id} RETURNING branding`;
-  return res.status(200).json({branding:u.branding});
+  return res.status(200).json({branding:u.branding,brand:{logo:!!u.branding?.logo,colors:!!(u.branding?.primary||u.branding?.accent)}});
  }
  if(req.method==='PUT'&&action==='password'){
   await rateLimit(sql,'pwd:'+user.id,8,15);
@@ -61,7 +71,7 @@ export default route(['GET','PUT','POST','DELETE'],async(req,res)=>{
   const name=s(data.name,100);if(!name)throw new HttpError(400,'Indiquez votre nom.');
   // Les mentions d'acceptation des conditions et d'origine du compte ne se modifient pas depuis le profil.
   const keep=Object.fromEntries(['termsVersion','termsAcceptedAt','signupVia'].filter(k=>user.profile?.[k]!==undefined).map(k=>[k,user.profile[k]]));
-  const profile={...cleanProfile(data.profile),...keep};
+  const profile={...cleanProfile(data.profile,user.profile||{}),...keep};
   const [u]=await sql`UPDATE app_users SET name=${name},profile=${JSON.stringify(profile)}::jsonb,updated_at=now() WHERE id=${user.id} RETURNING *`;
   return res.status(200).json({user:publicUser(u)});
  }

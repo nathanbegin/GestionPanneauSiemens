@@ -1,5 +1,7 @@
 // Application Disjonio : routeur, authentification, sites, compte.
 import {brandingCard} from './branding.js';
+import {companyView,companyNudge,companyCard} from './company.js';
+import {setTeamNames} from './forms.js';
 import {ssoButtons,ssoCard,handleSsoReturn} from './sso.js'; // SSO
 import {trashDialog} from './trash.js';
 import {watchIcons,icon} from './icons.js';
@@ -13,7 +15,7 @@ import {feedbackDialog} from './feedback.js';
 import {teamView,joinInviteView,shareDialog} from './team.js';
 import {h,toast,confirmDialog,fmtRelative,fmtDate,field,dialog,select,hasUnsaved,discardUnsaved} from './dom.js';
 import {api,setToken,handleAuthLost,openDocument,NATIVE,webUrl,demo} from './api.js';
-import {siteAddress,panelTitle,APP_VERSION} from '../model.js';
+import {siteAddress,panelTitle,APP_VERSION,companyProfileStatus,cleanWorkers} from '../model.js';
 import {siteDialog,panelDialog,siteFields,formData} from './forms.js';
 import {panelView} from './panel.js';
 import {billingView} from './billing.js';
@@ -77,6 +79,7 @@ function crumbs(items){
    h('div',{class:'who'},h('b',{text:state.user.name}),state.user.email),
    h('a',{href:'#/sites',role:'menuitem'},'🏠 Mes sites'),
    h('a',{href:'#/compte',role:'menuitem'},'👤 Mon compte'),
+   isPro&&h('a',{href:'#/entreprise',role:'menuitem'},'🏢 Profil d’entreprise',companyProfileStatus(state.user).complete?null:h('i',{class:'todo-dot','aria-label':'Profil à terminer'})),
    h('a',{href:'#/compte',role:'menuitem',onclick:()=>setTimeout(()=>document.getElementById('miseajour')?.scrollIntoView({behavior:'smooth'}),150)},'🔄 Mise à jour',h('i',{class:'update-dot','aria-label':'Nouvelle version disponible'})),
    !isPro&&h('a',{href:'#/comparer',role:'menuitem'},'⇄ Comparer des panneaux'),
    h('a',{href:'#/abonnement',role:'menuitem'},'⭐ Mon abonnement'),
@@ -121,6 +124,8 @@ const ctx={crumbs,remember,get features(){return state.features;},get user(){ret
 function splash(full){
  return h('div',{class:'loading splash'+(full?'':' compact'),role:'status','aria-live':'polite'},h('img',{class:'splash-logo',src:'/branding/disjonio/svg/disjonio-symbol-simple-on-light.svg',alt:'',width:full?120:56,height:full?120:56}),h('div',{class:'splash-text',text:'Chargement…'}));
 }
+// Noms proposés pour « Relevé effectué par » : la personne connectée et les travailleurs de son entreprise.
+function syncTeamNames(){const u=state.user;setTeamNames(u&&!state.demo?[...new Set([u.name,...cleanWorkers(u.profile?.workers).map(w=>w.name)].filter(Boolean))]:[]);}
 async function logout(){
  if(await queueCount()&&!await confirmDialog('Des modifications faites hors ligne n’ont pas encore été synchronisées. Si vous vous déconnectez maintenant, elles seront perdues. Reconnectez-vous au réseau pour les synchroniser d’abord.',{title:'Modifications en attente',confirm:'Me déconnecter quand même',danger:true}))return;
  try{await api('/api/auth?action=logout',{method:'POST',body:{}});}catch{}
@@ -142,7 +147,7 @@ function authForm(fields,submitLabel,onSubmit){
  return form;
 }
 async function afterAuth(out,welcome){
- setToken(out.token);state.user=out.user;bindUser(out.user.id);if(followAccountLang(out.user.profile))return;
+ setToken(out.token);state.user=out.user;syncTeamNames();bindUser(out.user.id);if(followAccountLang(out.user.profile))return;
  const redirect=sessionStorage.getItem('mp_after_login');sessionStorage.removeItem('mp_after_login');
  location.hash=redirect||'#/sites';toast(welcome);
 }
@@ -164,7 +169,10 @@ function signupView(){
   field('Langue / Language',select('lang',[['fr','Français'],['en','English']],lang)),
   h('div',{class:'radio-cards',role:'radiogroup','aria-label':'Type de compte'},radio('particulier','Particulier','Ma maison, mon chalet…',true),radio('pro','Électricien / entrepreneur','Rapports à mon nom, plusieurs clients')),
   h('label',{class:'check'},h('input',{type:'checkbox',name:'acceptTerms',value:'1'}),h('span',{},'J’accepte les ',h('a',{href:webUrl('/conditions'),target:'_blank',text:'conditions d’utilisation'}),' et la ',h('a',{href:webUrl('/confidentialite'),target:'_blank',text:'politique de confidentialité'}),'.'))],'Créer mon compte',async f=>{
-  storeLang(f.lang);const out=await api('/api/auth?action=signup',{method:'POST',body:{...f,acceptTerms:!!f.acceptTerms}});await afterAuth(out,'Bienvenue, '+out.user.name.split(' ')[0]+' ! Ajoutez votre premier site.');});
+  storeLang(f.lang);const out=await api('/api/auth?action=signup',{method:'POST',body:{...f,acceptTerms:!!f.acceptTerms}});
+  // Électricien : on propose tout de suite le profil d'entreprise (qu'il peut remettre à plus tard).
+  const pro=out.user.profile?.accountType==='pro';if(pro)sessionStorage.setItem('mp_after_login','#/entreprise/bienvenue');
+  await afterAuth(out,pro?'Bienvenue, '+out.user.name.split(' ')[0]+' ! Votre compte est créé.':'Bienvenue, '+out.user.name.split(' ')[0]+' ! Ajoutez votre premier site.');});
  ssoButtons().then(b=>b&&form.before(b)); // SSO
  return authCard('Créer un compte','Gratuit. Vos données restent privées.',form,['Déjà inscrit ? ',h('a',{href:'#/connexion',text:'Se connecter'})]);
 }
@@ -207,7 +215,8 @@ async function sitesView(){
  const chip=usage&&h('a',{class:'usage-chip',href:'#/abonnement'},h('b',{text:usage.plan.name}),usage.limit==null?`${usage.used} panneaux`:`${usage.used} / ${usage.limit} panneaux${usage.plan.quotaType==='monthly'?' ce mois-ci':''}`,usage.credits?` · +${usage.credits} prépayés`:'',usage.canCreatePanel?'':' · Augmenter →',usage.limit>0?(()=>{const pc=Math.min(100,Math.round(usage.used/usage.limit*100));return h('span',{class:'usage-bar'+(pc>=100?' full':pc>=80?' warn':''),role:'progressbar','aria-valuemin':'0','aria-valuemax':String(usage.limit),'aria-valuenow':String(usage.used),'aria-label':`Quota utilisé : ${pc} %`},h('i',{style:{width:pc+'%'}}));})():null);
  const create=()=>siteDialog(null,async f=>{const {site}=await api('/api/sites',{method:'POST',body:f});toast('Site créé. Ajoutez maintenant un panneau.');location.hash='#/sites/'+site.id;});
  const first=state.user.name.split(' ')[0];
- if(!sites.length)return h('div',{class:'container'},inviteBox||'',h('div',{class:'card empty-state'},
+ const nudge=state.demo?null:companyNudge(state.user);
+ if(!sites.length)return h('div',{class:'container'},inviteBox||'',nudge||'',h('div',{class:'card empty-state'},
   h('div',{class:'ico',text:'🏠'}),h('h2',{text:`Bienvenue, ${first} !`}),h('p',{text:'Commencez par ajouter un site : l’adresse d’une maison, d’un chalet ou d’un client. Vous y ajouterez ensuite ses panneaux électriques.'}),
   h('div',{class:'onboard'},h('div',{},h('b',{text:'1. Un site'}),h('span',{text:'Une adresse (maison, chalet, client).'})),h('div',{},h('b',{text:'2. Ses panneaux'}),h('span',{text:'Principal, sous-panneau du garage…'})),h('div',{},h('b',{text:'3. Les circuits'}),h('span',{text:'Touchez chaque disjoncteur et décrivez-le.'}))),
   h('button',{type:'button',class:'primary lg',onclick:create},'+ Ajouter mon premier site'),
@@ -235,7 +244,7 @@ async function sitesView(){
  const bmS=sites.length>1&&!state.demo&&!net.offline?batchManage({grid,cardSel:'.site-card',items:sites,noun:'site',url:'/api/sites?id=',after:route}):null;
  return h('div',{class:'container'},
   h('div',{class:'page-head'},h('div',{},h('div',{class:'eyebrow',text:`${lang==="en"?"Hello":"Bonjour"} ${first}`}),h('h1',{text:'Mes sites'}),h('div',{class:'sub',text:`${sites.length} site${sites.length>1?'s':''} · ${sites.reduce((n,s)=>n+s.panelCount,0)} panneau${sites.reduce((n,s)=>n+s.panelCount,0)>1?'x':''}`})),h('div',{class:'page-actions'},chip,viewToggle('mp_sites_view',grid),bmS?.btn||'',h('button',{type:'button',onclick:()=>trashDialog({onRestored:route})},'🗑 Corbeille'),h('button',{type:'button',class:'primary',onclick:create},'+ Nouveau site'))),
-  inviteBox||'',bmS?.bar||'',gsearch,found,(()=>{gridWrap.append(resumeBox||'',grid);return gridWrap;})());
+  inviteBox||'',nudge||'',bmS?.bar||'',gsearch,found,(()=>{gridWrap.append(resumeBox||'',grid);return gridWrap;})());
 }
 
 
@@ -361,7 +370,7 @@ function accountView(){
   h('div',{class:'form-actions'},h('button',{type:'submit',class:'primary'},'Enregistrer le profil')));
  const syncPro=()=>{proBox.closest('fieldset').hidden=profile.elements.accountType.value!=='pro';};
  profile.addEventListener('change',syncPro);syncPro();
- profile.addEventListener('submit',async ev=>{ev.preventDefault();e1.textContent='';const f=formData(profile);try{const out=await api('/api/account',{method:'PUT',body:{name:f.name,profile:f}});state.user=out.user;toast('Profil enregistré.');if((out.user.profile?.lang||'fr')!==lang)setLang(out.user.profile.lang);crumbs([['Mes sites','#/sites'],['Mon compte']]);}catch(x){e1.textContent=x.message;}});
+ profile.addEventListener('submit',async ev=>{ev.preventDefault();e1.textContent='';const f=formData(profile);try{const wasPro=state.user.profile?.accountType==='pro';const out=await api('/api/account',{method:'PUT',body:{name:f.name,profile:f}});state.user=out.user;syncTeamNames();toast('Profil enregistré.');if(!wasPro&&out.user.profile?.accountType==='pro'&&!companyProfileStatus(out.user).complete&&(out.user.profile?.lang||'fr')===lang){location.hash='#/entreprise';return;}if((out.user.profile?.lang||'fr')!==lang)setLang(out.user.profile.lang);crumbs([['Mes sites','#/sites'],['Mon compte']]);}catch(x){e1.textContent=x.message;}});
 
  const e2=h('p',{class:'error',role:'alert'});
  const pwd=h('form',{class:'card form-card',novalidate:true},h('fieldset',{class:'form-section'},h('legend',{text:'Mot de passe'}),h('div',{class:'fields'},
@@ -385,7 +394,21 @@ function accountView(){
 
  const ssoSlot=h('div'); ssoCard().then(c=>c&&ssoSlot.replaceChildren(c)); // SSO
  return h('div',{class:'container'},h('div',{class:'page-head'},h('div',{},h('div',{class:'eyebrow',text:'Paramètres'}),h('h1',{text:'Mon compte'}))),
-  h('div',{class:'stack'},updateCard(),profile,ssoSlot,brandingCard(),pwd,legacy,del,h('p',{class:'small muted',text:`Disjonio v${APP_VERSION}`}),state.user.profile?.termsVersion&&h('p',{class:'small muted'},`Conditions acceptées : version du ${state.user.profile.termsVersion}, le ${fmtDate(state.user.profile.termsAcceptedAt)}. `,h('a',{href:webUrl('/conditions'),target:'_blank',text:'Conditions'}),' · ',h('a',{href:webUrl('/confidentialite'),target:'_blank',text:'Confidentialité'}))));
+  h('div',{class:'stack'},updateCard(),companyCard(state.user)||'',profile,ssoSlot,brandingCard({onSaved:out=>{if(out?.brand)state.user={...state.user,brand:out.brand};}}),pwd,legacy,del,h('p',{class:'small muted',text:`Disjonio v${APP_VERSION}`}),state.user.profile?.termsVersion&&h('p',{class:'small muted'},`Conditions acceptées : version du ${state.user.profile.termsVersion}, le ${fmtDate(state.user.profile.termsAcceptedAt)}. `,h('a',{href:webUrl('/conditions'),target:'_blank',text:'Conditions'}),' · ',h('a',{href:webUrl('/confidentialite'),target:'_blank',text:'Confidentialité'}))));
+}
+
+// ---------- Profil d'entreprise ----------
+async function companyRoute(id){
+ const app={get user(){return state.user;},setUser:u=>{state.user=u;syncTeamNames();},crumbs};
+ if(state.user.profile?.accountType!=='pro'){
+  crumbs([['Mes sites','#/sites'],['Profil d’entreprise']]);
+  const err=h('p',{class:'error',role:'alert'});
+  return h('div',{class:'container company-wizard'},h('div',{class:'card empty-state'},h('div',{class:'ico',text:'🏢'}),h('h2',{text:'Profil d’entreprise'}),
+   h('p',{text:'Le profil d’entreprise (licence RBQ, logo, couleurs, travailleurs) s’adresse aux comptes Électricien / entrepreneur.'}),err,
+   h('div',{class:'page-actions center'},h('a',{class:'btn ghost',href:'#/sites'},'Retour à mes sites'),h('button',{type:'button',class:'primary',onclick:async()=>{
+    try{const out=await api('/api/account',{method:'PUT',body:{name:state.user.name,profile:{...(state.user.profile||{}),accountType:'pro'}}});app.setUser(out.user);route();}catch(x){err.textContent=x.message;}}},'Passer en compte électricien'))));
+ }
+ return companyView(app,{welcome:id==='bienvenue',step:Number(/^etape-(\d)$/.exec(id||'')?.[1]||1)});
 }
 
 // ---------- Routeur ----------
@@ -416,7 +439,7 @@ async function route(){
   if(name&&name!=='sites')sessionStorage.setItem('mp_after_login',location.hash);
   location.replace('#/connexion');return;
  }
- if(state.user&&['connexion','inscription'].includes(name)){location.replace('#/sites');return;}
+ if(state.user&&['connexion','inscription'].includes(name)){const r=sessionStorage.getItem('mp_after_login');sessionStorage.removeItem('mp_after_login');location.replace(r&&r.startsWith('#/')?r:'#/sites');return;}
  view.replaceChildren(splash(!state.booted));state.booted=true;
  try{
   let node;
@@ -428,6 +451,7 @@ async function route(){
   else if(name==='panneaux'&&id)node=await panelView({id,tab:sub,ctx});
   else if(name==='comparer')node=await compareView({ctx,a:id,b:sub});
   else if(name==='compte')node=accountView();
+  else if(name==='entreprise'&&!state.demo)node=await companyRoute(id);
   else if(name==='equipe')node=await teamView({ctx});
   else if(name==='rejoindre'&&id)node=await joinInviteView({ctx,token:id});
   else if(name==='remise'&&id)node=await handoffView({token:id});
@@ -490,7 +514,7 @@ window.addEventListener('hashchange',async()=>{
 });
 
 async function boot(){
- try{const me=await api('/api/auth');applyFont(me.site?.font);state.user=me.user;state.features=me.features||{};if(me.user&&!net.offline){bindUser(me.user.id);refreshInbox().then(n=>{if(n)setTimeout(()=>toast(`Vous avez ${n} invitation${n>1?'s':''} en attente dans Mes sites.`,7000),800);});}followAccountLang(me.user?.profile);}
+ try{const me=await api('/api/auth');applyFont(me.site?.font);state.user=me.user;syncTeamNames();state.features=me.features||{};if(me.user&&!net.offline){bindUser(me.user.id);refreshInbox().then(n=>{if(n)setTimeout(()=>toast(`Vous avez ${n} invitation${n>1?'s':''} en attente dans Mes sites.`,7000),800);});}followAccountLang(me.user?.profile);}
  catch(e){if(!state.user&&e.offline){view.replaceChildren(h('div',{class:'container'},h('div',{class:'card empty-state'},h('div',{class:'ico',text:'📡'}),h('h2',{text:'Hors ligne'}),h('p',{text:e.message}),h('button',{type:'button',class:'primary',onclick:()=>location.reload()},'Réessayer'))));return;}}
  lastPath=location.hash.split('/').slice(0,3).join('/');
  handleSsoReturn(); // SSO
