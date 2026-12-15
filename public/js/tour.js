@@ -34,7 +34,7 @@ export const STEPS=[
   target:'.breakers .breaker, .real-wrap',go:()=>{toPanel();closeEditor();setTimeout(()=>tab('panel'),200);},done:editorOpen,next:'Ouvrir sa fiche'},
  {title:'5. La fiche d’un disjoncteur',
   text:'Désignation, pièce, calibre (le chiffre sur la manette), protection DDFT ou anti-arc, notes et statut. Devant le panneau, coupez un disjoncteur à la fois, notez ce qui s’éteint, puis « Enregistrer et suivant » passe au suivant.',
-  target:'dialog.circuit-dlg.side[open], dialog.circuit-dlg[open]:not(.side) .next-btn',go:()=>{toPanel();setTimeout(()=>dispatchEvent(new CustomEvent('mp-panel-open')),300);}},
+  target:'dialog.circuit-dlg[open]',go:()=>{toPanel();setTimeout(()=>dispatchEvent(new CustomEvent('mp-panel-open')),300);}},
  {title:'6. La nomenclature',
   text:'Tous les circuits en liste. La recherche trouve un circuit par pièce, appareil ou numéro : essayez « garage ». Sur ordinateur, la désignation et la pièce se modifient directement dans la liste.',
   target:'.toolbar-row .search',go:()=>{toPanel();closeEditor();setTimeout(()=>tab('list'),200);}},
@@ -144,7 +144,17 @@ function positionCard(el){
 function highlight(){
  const s=STEPS[tourStep()];
  const all=s?.target?[...document.querySelectorAll(s.target)].filter(x=>x.getClientRects().length):[];
- grp=s?.group?all:[];
+ grp=[];
+ // Groupe : on garde les éléments tant que le cadre tient dans l'écran
+ // (sur téléphone, une seule colonne : pas de cadre géant qui englobe des cartes non mentionnées).
+ if(s?.group){
+  let top=Infinity,bot=-Infinity;
+  for(const x of all){
+   const r=x.getBoundingClientRect(),t=Math.min(top,r.top),b=Math.max(bot,r.bottom);
+   if(grp.length&&b-t>innerHeight*.9)continue;
+   grp.push(x);top=t;bot=b;
+  }
+ }
  const el=all[0];
  mark(el||null);
 }
