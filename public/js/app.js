@@ -397,7 +397,7 @@ function accountView(){
 
  const ssoSlot=h('div'); ssoCard().then(c=>c&&ssoSlot.replaceChildren(c)); // SSO
  return h('div',{class:'container'},h('div',{class:'page-head'},h('div',{},h('div',{class:'eyebrow',text:'Paramètres'}),h('h1',{text:'Mon compte'}))),
-  h('div',{class:'stack'},updateCard(),companyCard(state.user)||'',profile,state.demo?'':pushCard(),ssoSlot,brandingCard({onSaved:out=>{if(out?.brand)state.user={...state.user,brand:out.brand};}}),pwd,legacy,del,h('p',{class:'small muted',text:`Disjonio v${APP_VERSION}`}),state.user.profile?.termsVersion&&h('p',{class:'small muted'},`Conditions acceptées : version du ${state.user.profile.termsVersion}, le ${fmtDate(state.user.profile.termsAcceptedAt)}. `,h('a',{href:webUrl('/conditions'),target:'_blank',text:'Conditions'}),' · ',h('a',{href:webUrl('/confidentialite'),target:'_blank',text:'Confidentialité'}))));
+  h('div',{class:'stack'},updateCard(),companyCard(state.user)||'',profile,state.demo?'':pushCard(state.user),ssoSlot,brandingCard({onSaved:out=>{if(out?.brand)state.user={...state.user,brand:out.brand};}}),pwd,legacy,del,h('p',{class:'small muted',text:`Disjonio v${APP_VERSION}`}),state.user.profile?.termsVersion&&h('p',{class:'small muted'},`Conditions acceptées : version du ${state.user.profile.termsVersion}, le ${fmtDate(state.user.profile.termsAcceptedAt)}. `,h('a',{href:webUrl('/conditions'),target:'_blank',text:'Conditions'}),' · ',h('a',{href:webUrl('/confidentialite'),target:'_blank',text:'Confidentialité'}))));
 }
 
 // ---------- Profil d'entreprise ----------

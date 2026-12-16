@@ -70,7 +70,7 @@ function deviceRow(dev,{onTest,onRemove}){
 }
 
 /** Carte « Notifications » de la page Mon compte : cet appareil, puis la liste des appareils inscrits du compte. */
-export function pushCard(){
+export function pushCard(user){
  const status=h('p',{class:'small muted',role:'status',text:'Vérification…'});
  const help=h('div');
  const listTitle=h('h3',{class:'small',hidden:true,text:'Appareils inscrits'});
@@ -111,6 +111,7 @@ export function pushCard(){
  }
  const card=h('section',{class:'card form-card',id:'notifications'},h('fieldset',{class:'form-section'},h('legend',{text:'Notifications'}),
   h('p',{class:'small muted',text:'Recevez les invitations d’équipe, les demandes pour joindre votre équipe et leurs réponses, ainsi que les dossiers partagés ou remis, même quand Disjonio est fermé.'}),
+  user?.isAdmin?h('p',{class:'small muted',text:'Comme administrateur, vous êtes aussi averti de chaque nouvelle inscription. Les autres comptes ne reçoivent pas cet avis.'}):null,
   status,help,listTitle,list),h('div',{class:'form-actions'},off,on));
  refresh();
  return card;

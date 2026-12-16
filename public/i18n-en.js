@@ -2123,4 +2123,5 @@ export default [
  ["Cet appareil n’est plus inscrit aux notifications.", "This device is no longer registered for notifications."],
  ["Cet appareil ne reçoit plus les notifications (app désinstallée ou autorisation retirée). Il a été retiré de la liste.", "This device no longer receives notifications (app removed or permission withdrawn). It was removed from the list."],
  ["La notification d’essai n’a pas pu être envoyée à cet appareil. Réessayez dans un moment.", "The test notification could not be sent to this device. Try again in a moment."],
+ ["Comme administrateur, vous êtes aussi averti de chaque nouvelle inscription. Les autres comptes ne reçoivent pas cet avis.", "As an administrator, you are also alerted to each new sign-up. Other accounts do not get this alert."],
 ];

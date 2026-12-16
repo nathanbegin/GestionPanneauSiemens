@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createECDH,createHmac,createDecipheriv,createPublicKey,verify} from 'node:crypto';
 import {generateVapidKeys,vapidHeader,encryptPayload,validEndpoint,sendPush} from '../api/_lib/webpush.js';
-import {pushText,PUSH_EVENTS,deviceId,deviceLabel,listDevices,deviceEndpoint,notifyDevices} from '../api/_lib/push.js';
+import {pushText,PUSH_EVENTS,deviceId,deviceLabel,listDevices,deviceEndpoint,notifyDevices,notifyAdminsNewUser} from '../api/_lib/push.js';
 
 const hmac=(k,d)=>createHmac('sha256',k).update(d).digest();
 // Déchiffrement côté navigateur (RFC 8291), écrit indépendamment pour vérifier le chiffrement du serveur.
@@ -68,7 +68,7 @@ test('envoi : en-têtes, abonnement expiré, clés absentes',async()=>{
 });
 
 test('textes des notifications en français et en anglais',()=>{
- for(const k of PUSH_EVENTS)for(const lang of ['fr','en']){const t=pushText(k,lang,{owner:'O',name:'N',who:'W',site:'S'});assert.ok(t.title&&t.body,k+' '+lang);assert.ok(!/undefined/.test(t.title+t.body),k);}
+ for(const k of PUSH_EVENTS)for(const lang of ['fr','en']){const t=pushText(k,lang,{owner:'O',name:'N',who:'W',site:'S',email:'e@x.ca'});assert.ok(t.title&&t.body,k+' '+lang);assert.ok(!/undefined/.test(t.title+t.body),k);}
  assert.equal(pushText('joinRequest','en',{name:'Ana'}).body,'Ana asks to join your team.');
  assert.match(pushText('handoffTransfer','fr',{who:'Luc',site:'Chalet'}).body,/« Chalet »/);
 });
@@ -121,4 +121,30 @@ test('liste des appareils et essai sur un seul appareil',async()=>{
   assert.deepEqual(g,{sent:0,gone:1,failed:0});
   assert.equal(rows.some(x=>x.endpoint==='https://web.push.apple.com/aaa'),false,'appareil expiré retiré');
  }finally{globalThis.fetch=real;delete process.env.VAPID_PUBLIC_KEY;delete process.env.VAPID_PRIVATE_KEY;}
+});
+
+test('nouvelle inscription : avis aux administrateurs seulement',async()=>{
+ const k=generateVapidKeys();process.env.VAPID_PUBLIC_KEY=k.publicKey;process.env.VAPID_PRIVATE_KEY=k.privateKey;
+ process.env.ADMIN_EMAILS='admin@exemple.ca';
+ const ua=createECDH('prime256v1');ua.generateKeys();
+ const keys={p256dh:ua.getPublicKey().toString('base64url'),auth:Buffer.alloc(16,7).toString('base64url')};
+ const rows=[{endpoint:'https://fcm.googleapis.com/fcm/send/admin',user_id:'adm',...keys},{endpoint:'https://fcm.googleapis.com/fcm/send/autre',user_id:'reg',...keys}];
+ const looked=[];
+ const sql=(parts,...vals)=>{const q=parts.join('?');
+  if(/lower\(email\)/.test(q)){looked.push(vals[0]);return Promise.resolve(vals[0]==='admin@exemple.ca'?[{id:'adm'}]:[{id:'reg'}]);}
+  if(/FROM app_users/.test(q))return Promise.resolve([{profile:{lang:'fr'}}]);
+  if(/FROM app_push_subs/.test(q))return Promise.resolve(rows.filter(r=>r.user_id===vals[0]));
+  return Promise.resolve([]);};
+ const real=globalThis.fetch;const hits=[];
+ try{
+  globalThis.fetch=async url=>{hits.push(url);return {status:201};};
+  assert.equal(await notifyAdminsNewUser(sql,{name:'Marie',email:'marie@exemple.ca',profile:{accountType:'pro',signupVia:'google'}}),1);
+  assert.deepEqual(hits,['https://fcm.googleapis.com/fcm/send/admin']);
+  assert.deepEqual(looked,['admin@exemple.ca']);
+  hits.length=0;
+  assert.equal(await notifyAdminsNewUser(sql,{name:'Admin',email:'Admin@exemple.ca',profile:{}}),0,'pas d’avis pour sa propre inscription');
+  assert.deepEqual(hits,[]);
+  const t=pushText('newSignup','fr',{name:'Marie',email:'marie@exemple.ca',type:'pro',via:'Google'});
+  assert.equal(t.body,'Marie (marie@exemple.ca) vient de créer un compte Électricien / entrepreneur avec Google.');
+ }finally{globalThis.fetch=real;delete process.env.VAPID_PUBLIC_KEY;delete process.env.VAPID_PRIVATE_KEY;delete process.env.ADMIN_EMAILS;}
 });

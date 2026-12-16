@@ -6,6 +6,7 @@ import {sendMail,mailConfigured,appUrl} from './_lib/mail.js';
 import {mailText} from './_lib/mail-text.js';
 import {termsRecord} from './_lib/terms.js';
 import {handleSso} from './_lib/sso/index.js'; // SSO
+import {notifyAdminsNewUser} from './_lib/push.js';
 
 // Empreinte factice pour garder un temps de réponse comparable quand le compte n'existe pas.
 const DUMMY='scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAAA==$'+Buffer.alloc(64).toString('base64');
@@ -44,6 +45,7 @@ export default route(['GET','POST'],async(req,res)=>{
   if(exists)throw new HttpError(409,'Un compte existe déjà avec cette adresse. Connectez-vous ou réinitialisez votre mot de passe.');
   const id=newId(),hash=await hashPassword(data.password);
   const [user]=await sql`INSERT INTO app_users(id,email,password_hash,name,profile) VALUES(${id},${email},${hash},${name},${JSON.stringify({accountType,lang,...termsRecord()})}::jsonb) RETURNING *`;
+  await notifyAdminsNewUser(sql,user);
   return startSession(req,res,sql,user,201);
  }
  if(action==='login'){

@@ -4,6 +4,7 @@ import {sendPush,pushConfigured,validEndpoint} from './webpush.js';
 import {normLang} from './i18n.js';
 import {HttpError} from './http.js';
 import {createHash} from 'node:crypto';
+import {adminEmails} from './auth.js';
 
 const MAX_DEVICES=10;
 const s=(v,max)=>String(v??'').trim().slice(0,max);
@@ -18,6 +19,7 @@ const T={
  handoffAccess:{fr:({who,site})=>({title:'Accès à un dossier',body:`${who} vous donne accès au dossier « ${site} ».`}),en:({who,site})=>({title:'Access to a file',body:`${who} is giving you access to the file “${site}”.`})},
  handoffTransfer:{fr:({who,site})=>({title:'Dossier à recevoir',body:`${who} vous remet une copie du dossier « ${site} ».`}),en:({who,site})=>({title:'File to receive',body:`${who} is handing you a copy of the file “${site}”.`})},
  handoffAccepted:{fr:({name,site})=>({title:'Dossier accepté',body:`${name} a accepté le dossier « ${site} ».`}),en:({name,site})=>({title:'File accepted',body:`${name} accepted the file “${site}”.`})},
+ newSignup:{fr:({name,email,type,via})=>({title:'Nouvelle inscription',body:`${name} (${email}) vient de créer un compte ${type==='pro'?'Électricien / entrepreneur':'Particulier'}${via?` avec ${via}`:''}.`}),en:({name,email,type,via})=>({title:'New sign-up',body:`${name} (${email}) just created ${type==='pro'?'an Electrician / contractor':'an Individual'} account${via?` with ${via}`:''}.`})},
  test:{fr:()=>({title:'Disjonio',body:'Les notifications fonctionnent sur cet appareil.'}),en:()=>({title:'Disjonio',body:'Notifications work on this device.'})},
 };
 export const PUSH_EVENTS=Object.keys(T);
@@ -102,4 +104,13 @@ export async function notifyEmail(sql,email,key,vars,opts){
   const [u]=await sql`SELECT id FROM app_users WHERE lower(email)=${String(email).trim().toLowerCase()}`;
   return u?await notifyUser(sql,u.id,key,vars,opts):0;
  }catch(e){console.error('push',e?.message);return 0;}
+}
+/** Nouvelle inscription : avertit seulement les comptes administrateurs (ADMIN_EMAILS), jamais les autres utilisateurs. */
+const VIA={google:'Google',apple:'Apple',microsoft:'Microsoft'};
+export async function notifyAdminsNewUser(sql,user){
+ if(!pushConfigured()||!user)return 0;
+ const admins=adminEmails().filter(e=>e!==String(user.email||'').toLowerCase());
+ let sent=0;
+ for(const email of admins)sent+=await notifyEmail(sql,email,'newSignup',{name:user.name||'',email:user.email||'',type:user.profile?.accountType,via:VIA[user.profile?.signupVia]||''},{url:'/app#/admin'});
+ return sent;
 }
