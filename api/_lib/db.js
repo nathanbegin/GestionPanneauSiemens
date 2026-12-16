@@ -3,7 +3,7 @@ import {neon} from '@neondatabase/serverless';
 let cached,schemaReady;
 // Version du schéma : les migrations ne s'exécutent qu'une fois par version (au lieu de ~35 requêtes à chaque démarrage à froid).
 // Augmenter ce nombre quand on ajoute une table, une colonne ou un index à runMigrations.
-export const SCHEMA_VERSION=3;
+export const SCHEMA_VERSION=4;
 const isLocal=url=>/@(localhost|127\.0\.0\.1)(:\d+)?\//.test(url);
 async function localSql(url){
  const {default:pg}=await import('pg');
@@ -121,6 +121,9 @@ export async function runMigrations(sql){
  await sql`CREATE INDEX IF NOT EXISTS app_team_invites_owner ON app_team_invites(owner_id)`;
  await sql`CREATE INDEX IF NOT EXISTS app_handoffs_email ON app_handoffs(lower(email), status)`;
  await sql`CREATE INDEX IF NOT EXISTS app_panel_events_plan ON app_panel_events(user_id, source, created_at)`;
+ // ---- Notifications push (v4) : un abonnement par appareil où l'application est installée ----
+ await sql`CREATE TABLE IF NOT EXISTS app_push_subs(endpoint text PRIMARY KEY, user_id uuid NOT NULL REFERENCES app_users(id) ON DELETE CASCADE, p256dh text NOT NULL, auth text NOT NULL, user_agent text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), last_sent_at timestamptz)`;
+ await sql`CREATE INDEX IF NOT EXISTS app_push_subs_user ON app_push_subs(user_id)`;
  const {seedPlans}=await import('./plans.js');
  await seedPlans(sql);
 }

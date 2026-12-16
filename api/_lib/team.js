@@ -4,6 +4,7 @@ import {randomBytes,createHash} from 'node:crypto';
 import {HttpError} from './http.js';
 import {entitlement,LIVE} from './plans.js';
 import {sendMail,mailConfigured,appUrl} from './mail.js';
+import {notifyUser,notifyEmail} from './push.js';
 import {rateLimit,recordAttempt} from './auth.js';
 import {mailText} from './mail-text.js';
 
@@ -71,6 +72,7 @@ export async function teamAction(sql,req,res,user,action,data){
   const url=`${appUrl(req)}/app#/rejoindre/${token}`;
   let mailed=false;
   if(email&&mailConfigured()){try{await sendMail({to:email,...mailText('invite',user.profile?.lang,{who:user.name,owner:ownerName(user),days:INVITE_DAYS,url})});mailed=true;}catch(x){console.error('invite mail',x?.message);}}
+  if(email)await notifyEmail(sql,email,'invite',{owner:ownerName(user)},{url:`/app#/rejoindre/${token}`});
   return res.status(201).json({url,mailed,expiresDays:INVITE_DAYS});
  }
  if(req.method==='POST'&&action==='team-invite-revoke'){
@@ -90,7 +92,11 @@ export async function teamAction(sql,req,res,user,action,data){
    if(await seatsUsed(sql,user.id)>=e.seats)throw new HttpError(400,`Toutes les places de votre forfait sont occupées (${e.seats}).`);
    const [r]=await sql`UPDATE app_team_members SET status='active',updated_at=now() WHERE user_id=${id} AND owner_id=${user.id} AND status='pending' RETURNING user_id`;
    if(!r)throw new HttpError(404,'Demande introuvable.');
-  }else await sql`DELETE FROM app_team_members WHERE user_id=${id} AND owner_id=${user.id} AND status='pending'`;
+   await notifyUser(sql,id,'joinAccepted',{owner:ownerName(user)},{url:'/app#/equipe'});
+  }else{
+   const [r]=await sql`DELETE FROM app_team_members WHERE user_id=${id} AND owner_id=${user.id} AND status='pending' RETURNING user_id`;
+   if(r)await notifyUser(sql,id,'joinDeclined',{owner:ownerName(user)},{url:'/app#/equipe'});
+  }
   return res.status(200).json({ok:true});
  }
  if(req.method==='POST'&&action==='team-remove'){
@@ -115,6 +121,7 @@ export async function teamAction(sql,req,res,user,action,data){
   const [u]=await sql`UPDATE app_team_invites SET used_by=${user.id},used_at=now() WHERE id=${i.id} AND used_by IS NULL RETURNING id`;
   if(!u)throw new HttpError(409,'Invitation déjà utilisée.');
   await sql`INSERT INTO app_team_members(user_id,owner_id,status) VALUES(${user.id},${owner.id},'active') ON CONFLICT (user_id) DO UPDATE SET owner_id=EXCLUDED.owner_id,status='active',updated_at=now()`;
+  await notifyUser(sql,owner.id,'memberJoined',{name:user.name},{url:'/app#/equipe'});
   const [s]=await sql`SELECT plan_id,status,source FROM app_subscriptions WHERE user_id=${user.id}`;
   return res.status(200).json({ok:true,owner:ownerName(owner),ownSubscription:!!(s&&LIVE.includes(s.status)&&s.plan_id!=='gratuit'&&s.source!=='promo')});
  }
@@ -136,6 +143,7 @@ export async function teamAction(sql,req,res,user,action,data){
   await assertCanJoin(sql,user,owner);await ownerEntitlement(sql,owner.id);
   await sql`INSERT INTO app_team_members(user_id,owner_id,status) VALUES(${user.id},${owner.id},'pending') ON CONFLICT (user_id) DO UPDATE SET owner_id=EXCLUDED.owner_id,status='pending',updated_at=now()`;
   if(mailConfigured()){try{await sendMail({to:owner.profile?.proEmail||owner.email,...mailText('joinRequest',owner.profile?.lang,{name:user.name,email:user.email,url:`${appUrl(req)}/app#/equipe`})});}catch{}}
+  await notifyUser(sql,owner.id,'joinRequest',{name:user.name},{url:'/app#/equipe'});
   return res.status(200).json({ok:true,owner:ownerName(owner)});
  }
  if(req.method==='POST'&&action==='team-leave'){

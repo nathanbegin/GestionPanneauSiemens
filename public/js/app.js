@@ -20,6 +20,7 @@ import {siteDialog,panelDialog,siteFields,formData} from './forms.js';
 import {panelView} from './panel.js';
 import {billingView} from './billing.js';
 import {updateCard,checkUpdateQuietly} from './update.js';
+import {pushCard,pushNudge,syncPushQuietly,forgetDeviceOnLogout} from './push.js';
 import {compareView} from './compare.js';
 import {lang,setLang,storeLang,followAccountLang} from '../i18n.js';
 import {designDialog} from './design.js';
@@ -128,6 +129,7 @@ function splash(full){
 function syncTeamNames(){const u=state.user;setTeamNames(u&&!state.demo?[...new Set([u.name,...cleanWorkers(u.profile?.workers).map(w=>w.name)].filter(Boolean))]:[]);}
 async function logout(){
  if(await queueCount()&&!await confirmDialog('Des modifications faites hors ligne n’ont pas encore été synchronisées. Si vous vous déconnectez maintenant, elles seront perdues. Reconnectez-vous au réseau pour les synchroniser d’abord.',{title:'Modifications en attente',confirm:'Me déconnecter quand même',danger:true}))return;
+ await forgetDeviceOnLogout().catch(()=>{});
  try{await api('/api/auth?action=logout',{method:'POST',body:{}});}catch{}
  await clearOffline();
  setToken('');state.user=null;location.hash='#/connexion';toast('Vous êtes déconnecté.');
@@ -216,7 +218,8 @@ async function sitesView(){
  const create=()=>siteDialog(null,async f=>{const {site}=await api('/api/sites',{method:'POST',body:f});toast('Site créé. Ajoutez maintenant un panneau.');location.hash='#/sites/'+site.id;});
  const first=state.user.name.split(' ')[0];
  const nudge=state.demo?null:companyNudge(state.user);
- if(!sites.length)return h('div',{class:'container'},inviteBox||'',nudge||'',h('div',{class:'card empty-state'},
+ const pnudge=state.demo?null:pushNudge(state.user);
+ if(!sites.length)return h('div',{class:'container'},inviteBox||'',nudge||'',pnudge||'',h('div',{class:'card empty-state'},
   h('div',{class:'ico',text:'🏠'}),h('h2',{text:`Bienvenue, ${first} !`}),h('p',{text:'Commencez par ajouter un site : l’adresse d’une maison, d’un chalet ou d’un client. Vous y ajouterez ensuite ses panneaux électriques.'}),
   h('div',{class:'onboard'},h('div',{},h('b',{text:'1. Un site'}),h('span',{text:'Une adresse (maison, chalet, client).'})),h('div',{},h('b',{text:'2. Ses panneaux'}),h('span',{text:'Principal, sous-panneau du garage…'})),h('div',{},h('b',{text:'3. Les circuits'}),h('span',{text:'Touchez chaque disjoncteur et décrivez-le.'}))),
   h('button',{type:'button',class:'primary lg',onclick:create},'+ Ajouter mon premier site'),
@@ -244,7 +247,7 @@ async function sitesView(){
  const bmS=sites.length>1&&!state.demo&&!net.offline?batchManage({grid,cardSel:'.site-card',items:sites,noun:'site',url:'/api/sites?id=',after:route}):null;
  return h('div',{class:'container'},
   h('div',{class:'page-head'},h('div',{},h('div',{class:'eyebrow',text:`${lang==="en"?"Hello":"Bonjour"} ${first}`}),h('h1',{text:'Mes sites'}),h('div',{class:'sub',text:`${sites.length} site${sites.length>1?'s':''} · ${sites.reduce((n,s)=>n+s.panelCount,0)} panneau${sites.reduce((n,s)=>n+s.panelCount,0)>1?'x':''}`})),h('div',{class:'page-actions'},chip,viewToggle('mp_sites_view',grid),bmS?.btn||'',h('button',{type:'button',onclick:()=>trashDialog({onRestored:route})},'🗑 Corbeille'),h('button',{type:'button',class:'primary',onclick:create},'+ Nouveau site'))),
-  inviteBox||'',nudge||'',bmS?.bar||'',gsearch,found,(()=>{gridWrap.append(resumeBox||'',grid);return gridWrap;})());
+  inviteBox||'',nudge||'',pnudge||'',bmS?.bar||'',gsearch,found,(()=>{gridWrap.append(resumeBox||'',grid);return gridWrap;})());
 }
 
 
@@ -394,7 +397,7 @@ function accountView(){
 
  const ssoSlot=h('div'); ssoCard().then(c=>c&&ssoSlot.replaceChildren(c)); // SSO
  return h('div',{class:'container'},h('div',{class:'page-head'},h('div',{},h('div',{class:'eyebrow',text:'Paramètres'}),h('h1',{text:'Mon compte'}))),
-  h('div',{class:'stack'},updateCard(),companyCard(state.user)||'',profile,ssoSlot,brandingCard({onSaved:out=>{if(out?.brand)state.user={...state.user,brand:out.brand};}}),pwd,legacy,del,h('p',{class:'small muted',text:`Disjonio v${APP_VERSION}`}),state.user.profile?.termsVersion&&h('p',{class:'small muted'},`Conditions acceptées : version du ${state.user.profile.termsVersion}, le ${fmtDate(state.user.profile.termsAcceptedAt)}. `,h('a',{href:webUrl('/conditions'),target:'_blank',text:'Conditions'}),' · ',h('a',{href:webUrl('/confidentialite'),target:'_blank',text:'Confidentialité'}))));
+  h('div',{class:'stack'},updateCard(),companyCard(state.user)||'',profile,state.demo?'':pushCard(),ssoSlot,brandingCard({onSaved:out=>{if(out?.brand)state.user={...state.user,brand:out.brand};}}),pwd,legacy,del,h('p',{class:'small muted',text:`Disjonio v${APP_VERSION}`}),state.user.profile?.termsVersion&&h('p',{class:'small muted'},`Conditions acceptées : version du ${state.user.profile.termsVersion}, le ${fmtDate(state.user.profile.termsAcceptedAt)}. `,h('a',{href:webUrl('/conditions'),target:'_blank',text:'Conditions'}),' · ',h('a',{href:webUrl('/confidentialite'),target:'_blank',text:'Confidentialité'}))));
 }
 
 // ---------- Profil d'entreprise ----------
@@ -514,7 +517,7 @@ window.addEventListener('hashchange',async()=>{
 });
 
 async function boot(){
- try{const me=await api('/api/auth');applyFont(me.site?.font);state.user=me.user;syncTeamNames();state.features=me.features||{};if(me.user&&!net.offline){bindUser(me.user.id);refreshInbox().then(n=>{if(n)setTimeout(()=>toast(`Vous avez ${n} invitation${n>1?'s':''} en attente dans Mes sites.`,7000),800);});}followAccountLang(me.user?.profile);}
+ try{const me=await api('/api/auth');applyFont(me.site?.font);state.user=me.user;syncTeamNames();state.features=me.features||{};if(me.user&&!net.offline){bindUser(me.user.id);syncPushQuietly();refreshInbox().then(n=>{if(n)setTimeout(()=>toast(`Vous avez ${n} invitation${n>1?'s':''} en attente dans Mes sites.`,7000),800);});}followAccountLang(me.user?.profile);}
  catch(e){if(!state.user&&e.offline){view.replaceChildren(h('div',{class:'container'},h('div',{class:'card empty-state'},h('div',{class:'ico',text:'📡'}),h('h2',{text:'Hors ligne'}),h('p',{text:e.message}),h('button',{type:'button',class:'primary',onclick:()=>location.reload()},'Réessayer'))));return;}}
  lastPath=location.hash.split('/').slice(0,3).join('/');
  handleSsoReturn(); // SSO

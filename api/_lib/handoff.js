@@ -7,6 +7,7 @@ import {entitlement} from './plans.js';
 import {HttpError} from './http.js';
 import {sendMail,mailConfigured,appUrl} from './mail.js';
 import {mailText} from './mail-text.js';
+import {notifyEmail,notifyUser} from './push.js';
 
 const DAYS=14;
 const sha=v=>createHash('sha256').update(String(v)).digest('hex');
@@ -28,6 +29,7 @@ export async function createHandoff(sql,req,user,{siteId,kind,email,authorized})
  const url=`${appUrl(req)}/app#/remise/${token}`;
  let sent=false;
  if(mailConfigured()){try{await sendMail({to:mail,...mailText(kind==='access'?'handoffAccess':'handoffTransfer',user.profile?.lang,{who:user.name,site:site.name,url,days:DAYS})});sent=true;}catch(e){console.error('handoff mail',e?.message);}}
+ await notifyEmail(sql,mail,kind==='access'?'handoffAccess':'handoffTransfer',{who:user.name,site:site.name},{url:`/app#/remise/${token}`});
  return {url,sent,days:DAYS};
 }
 export async function listHandoffs(sql,userId,siteId){
@@ -75,6 +77,7 @@ export async function acceptHandoff(sql,user,ref){
  if(h.owner_id===user.id)throw new HttpError(400,'Vous ne pouvez pas accepter votre propre invitation.');
  if(h.kind==='access'){
   await sql`UPDATE app_handoffs SET status='accepted',accepted_by=${user.id},accepted_at=now() WHERE id=${h.id}`;
+  await notifyUser(sql,h.owner_id,'handoffAccepted',{name:user.name,site:h.site_name},{url:h.site_id?`/app#/sites/${h.site_id}`:'/app#/sites'});
   return {kind:'access',siteId:h.site_id};
  }
  // Copie : nouveau site et nouveaux panneaux (identifiants neufs), indépendants de l'original.
@@ -93,6 +96,7 @@ export async function acceptHandoff(sql,user,ref){
   await sql`INSERT INTO app_panel_events(user_id,panel_id,source) VALUES(${user.id},${idMap.get(p.id)},'plan')`;
  }
  await sql`UPDATE app_handoffs SET status='accepted',accepted_by=${user.id},accepted_at=now(),new_site_id=${newSite} WHERE id=${h.id}`;
+ await notifyUser(sql,h.owner_id,'handoffAccepted',{name:user.name,site:h.site_name},{url:h.site_id?`/app#/sites/${h.site_id}`:'/app#/sites'});
  return {kind:'transfer',siteId:newSite};
 }
 export async function declineHandoff(sql,user,ref){

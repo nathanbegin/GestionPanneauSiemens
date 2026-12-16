@@ -11,6 +11,8 @@ import {PDFDocument} from 'pdf-lib';
 import {loadPdfSettings} from './_lib/footers.js';
 import {teamAction} from './_lib/team.js';
 import {shareAction} from './_lib/shares.js';
+import {pushConfigured,vapidPublicKey} from './_lib/webpush.js';
+import {saveSubscription,removeSubscription,countDevices,hasSubscription,notifyUser} from './_lib/push.js';
 
 const s=(v,max)=>String(v??'').trim().slice(0,max);
 function cleanProfile(p={},prev={}){
@@ -38,6 +40,24 @@ export default route(['GET','PUT','POST','DELETE'],async(req,res)=>{
  // Un compte électricien peut préparer son image de marque dès l'inscription ; elle s'applique aux PDF avec un forfait qui l'inclut (api/report.js).
  const canEditBrand=async()=>user.profile?.accountType==='pro'||await canBrand();
  if(req.method==='GET'&&action==='branding'){const ps=await loadPdfSettings(sql);return res.status(200).json({branding:user.branding||{},allowed:await canBrand(),editable:await canEditBrand(),footers:(ps.footers||[]).map(({id,label,text})=>({id,label,text})),legal:ps.legal||''});}
+ // Notifications push : clé publique, abonnement de cet appareil, désabonnement et essai.
+ if(action.startsWith('push')){
+  const d=req.method==='GET'?{}:body(req);
+  if(req.method==='GET'&&action==='push')return res.status(200).json({available:pushConfigured(),publicKey:vapidPublicKey(),devices:await countDevices(sql,user.id),subscribed:req.query?.endpoint?await hasSubscription(sql,user.id,String(req.query.endpoint)):false});
+  if(req.method==='POST'&&action==='push-subscribe'){
+   if(!pushConfigured())throw new HttpError(503,'Les notifications ne sont pas encore activées sur ce serveur.');
+   await rateLimit(sql,'push:'+user.id,20,60);await recordAttempt(sql,'push:'+user.id);
+   await saveSubscription(sql,user.id,d.subscription,req.headers['user-agent']);
+   return res.status(201).json({ok:true,devices:await countDevices(sql,user.id)});
+  }
+  if(req.method==='POST'&&action==='push-unsubscribe'){await removeSubscription(sql,user.id,d.endpoint);return res.status(200).json({ok:true,devices:await countDevices(sql,user.id)});}
+  if(req.method==='POST'&&action==='push-test'){
+   await rateLimit(sql,'pushtest:'+user.id,6,10);await recordAttempt(sql,'pushtest:'+user.id);
+   const sent=await notifyUser(sql,user.id,'test',{},{url:'/app#/compte',endpoint:d.endpoint?String(d.endpoint):undefined});
+   if(!sent)throw new HttpError(502,'La notification d’essai n’a pas pu être envoyée à cet appareil. Désactivez puis réactivez les notifications.');
+   return res.status(200).json({ok:true,sent});
+  }
+ }
  if(req.method==='GET')return res.status(200).json({user:publicUser(user)});
  const data=body(req);
  if(req.method==='PUT'&&action==='branding'){
