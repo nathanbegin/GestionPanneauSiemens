@@ -3,6 +3,7 @@
 import {sendPush,pushConfigured,validEndpoint} from './webpush.js';
 import {normLang} from './i18n.js';
 import {HttpError} from './http.js';
+import {createHash} from 'node:crypto';
 
 const MAX_DEVICES=10;
 const s=(v,max)=>String(v??'').trim().slice(0,max);
@@ -38,33 +39,61 @@ export async function countDevices(sql,userId){
  const [r]=await sql`SELECT count(*)::int AS n FROM app_push_subs WHERE user_id=${userId}`;
  return r?.n||0;
 }
+// Identifiant court d'un appareil (l'adresse d'abonnement n'est jamais renvoyée au navigateur).
+export const deviceId=endpoint=>createHash('sha256').update(String(endpoint)).digest('base64url').slice(0,22);
+// Nom lisible tiré du navigateur : « iPhone · Safari », « Windows · Edge »…
+export function deviceLabel(ua=''){
+ const u=String(ua);
+ const os=/iPad/.test(u)?'iPad':/iPhone|iPod/.test(u)?'iPhone':/Android/.test(u)?'Android':/CrOS/.test(u)?'ChromeOS':/Windows/.test(u)?'Windows':/Macintosh|Mac OS X/.test(u)?'Mac':/Linux/.test(u)?'Linux':'';
+ const br=/EdgiOS|EdgA?\//.test(u)?'Edge':/SamsungBrowser/.test(u)?'Samsung Internet':/OPR\/|Opera/.test(u)?'Opera':/FxiOS|Firefox\//.test(u)?'Firefox':/CriOS|Chrome\//.test(u)?'Chrome':/Safari\//.test(u)?'Safari':'';
+ return [os,br].filter(Boolean).join(' · ');
+}
+/** Appareils inscrits du compte, du plus récent au plus ancien. current = l'appareil qui fait la demande. */
+export async function listDevices(sql,userId,currentEndpoint){
+ const rows=await sql`SELECT endpoint,user_agent,created_at,last_sent_at FROM app_push_subs WHERE user_id=${userId} ORDER BY created_at DESC`;
+ return rows.map(r=>({id:deviceId(r.endpoint),label:deviceLabel(r.user_agent),createdAt:r.created_at,lastSentAt:r.last_sent_at,current:!!currentEndpoint&&r.endpoint===currentEndpoint}));
+}
+/** Retrouve l'adresse d'un appareil du compte à partir de son identifiant court. */
+export async function deviceEndpoint(sql,userId,id){
+ if(!id)return null;
+ const rows=await sql`SELECT endpoint FROM app_push_subs WHERE user_id=${userId}`;
+ return rows.find(r=>deviceId(r.endpoint)===String(id))?.endpoint||null;
+}
 export async function hasSubscription(sql,userId,endpoint){
  const [r]=await sql`SELECT 1 FROM app_push_subs WHERE user_id=${userId} AND endpoint=${s(endpoint,1000)}`;
  return !!r;
 }
 
 // ---------- Envoi ----------
-/** Envoie l'événement à tous les appareils du compte. Retourne le nombre d'appareils joints. */
-export async function notifyUser(sql,userId,key,vars={},{url='/app#/sites',endpoint}={}){
- if(!pushConfigured()||!userId||!T[key])return 0;
+// Envoie à une liste d'abonnements ; un appareil désinstallé ou sans autorisation (404/410) est retiré.
+async function sendRows(sql,rows,payload){
+ const out={sent:0,gone:0,failed:0};
+ await Promise.all(rows.map(async row=>{
+  try{
+   const r=await sendPush({endpoint:row.endpoint,keys:{p256dh:row.p256dh,auth:row.auth}},payload);
+   if(r.ok){out.sent++;await sql`UPDATE app_push_subs SET last_sent_at=now() WHERE endpoint=${row.endpoint}`;}
+   else if(r.gone){out.gone++;await sql`DELETE FROM app_push_subs WHERE endpoint=${row.endpoint}`;}
+   else{out.failed++;console.error('push',r.status);}
+  }catch(e){out.failed++;console.error('push',e?.message);}
+ }));
+ return out;
+}
+/** Envoie l'événement aux appareils du compte (ou à un seul avec endpoint). Retourne {sent,gone,failed}. */
+export async function notifyDevices(sql,userId,key,vars={},{url='/app#/sites',endpoint}={}){
+ const none={sent:0,gone:0,failed:0};
+ if(!pushConfigured()||!userId||!T[key])return none;
  try{
   const [u]=await sql`SELECT profile FROM app_users WHERE id=${userId}`;
-  if(!u)return 0;
+  if(!u)return none;
   const subs=endpoint?await sql`SELECT * FROM app_push_subs WHERE user_id=${userId} AND endpoint=${endpoint}`:await sql`SELECT * FROM app_push_subs WHERE user_id=${userId}`;
-  if(!subs.length)return 0;
+  if(!subs.length)return none;
   const {title,body}=pushText(key,u.profile?.lang,vars);
-  const payload={title,body,url,tag:key};
-  let sent=0;
-  await Promise.all(subs.map(async row=>{
-   try{
-    const r=await sendPush({endpoint:row.endpoint,keys:{p256dh:row.p256dh,auth:row.auth}},payload);
-    if(r.ok){sent++;await sql`UPDATE app_push_subs SET last_sent_at=now() WHERE endpoint=${row.endpoint}`;}
-    else if(r.gone)await sql`DELETE FROM app_push_subs WHERE endpoint=${row.endpoint}`;
-    else console.error('push',r.status);
-   }catch(e){console.error('push',e?.message);}
-  }));
-  return sent;
- }catch(e){console.error('push',e?.message);return 0;}
+  return await sendRows(sql,subs,{title,body,url,tag:key});
+ }catch(e){console.error('push',e?.message);return none;}
+}
+/** Envoie l'événement à tous les appareils du compte. Retourne le nombre d'appareils joints. */
+export async function notifyUser(sql,userId,key,vars,opts){
+ return (await notifyDevices(sql,userId,key,vars,opts)).sent;
 }
 /** Même chose, pour le compte qui correspond à un courriel (s'il existe). */
 export async function notifyEmail(sql,email,key,vars,opts){

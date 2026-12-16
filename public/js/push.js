@@ -1,6 +1,6 @@
 // Notifications push sur l'appareil : activation, désactivation, essai, et rappel discret sur « Mes sites ».
 // iPhone et iPad : seulement dans l'app ajoutée à l'écran d'accueil (iOS ou iPadOS 16.4 et plus).
-import {h,toast} from './dom.js';
+import {h,toast,fmtDate,fmtRelative,confirmDialog} from './dom.js';
 import {api,NATIVE} from './api.js';
 
 const HIDE_KEY='mp_push_nudge';
@@ -57,35 +57,61 @@ export async function syncPushQuietly(){
 
 const iosHelp=()=>h('p',{class:'small muted',text:'Sur iPhone et iPad, les notifications fonctionnent seulement dans l’app installée (iOS 16.4 et plus) : dans Safari, touchez Partager, puis « Sur l’écran d’accueil », et ouvrez Disjonio depuis son icône.'});
 
-/** Carte « Notifications » de la page Mon compte. */
+// Une ligne de la liste des appareils inscrits : nom, dates, boutons Tester et Retirer.
+function deviceRow(dev,{onTest,onRemove}){
+ const test=h('button',{type:'button',class:'sm'},'Tester');
+ const rm=h('button',{type:'button',class:'sm ghost'},'Retirer');
+ test.onclick=()=>onTest(dev,test);rm.onclick=()=>onRemove(dev,rm);
+ const meta=[h('span',{text:'Inscrit :'}),' ',fmtDate(dev.createdAt)];
+ if(dev.lastSentAt)meta.push(' · ',h('span',{text:'Dernière notification :'}),' ',fmtRelative(dev.lastSentAt));
+ return h('li',{class:'push-device'},
+  h('div',{class:'pd-text'},h('b',{},dev.label||h('span',{text:'Appareil'}),dev.current?h('span',{class:'badge',text:'Cet appareil'}):null),h('span',{class:'small muted'},meta)),
+  h('div',{class:'pd-actions'},test,rm));
+}
+
+/** Carte « Notifications » de la page Mon compte : cet appareil, puis la liste des appareils inscrits du compte. */
 export function pushCard(){
  const status=h('p',{class:'small muted',role:'status',text:'Vérification…'});
  const help=h('div');
+ const listTitle=h('h3',{class:'small',hidden:true,text:'Appareils inscrits'});
+ const list=h('ul',{class:'push-devices',hidden:true});
  const on=h('button',{type:'button',class:'primary',hidden:true},'Activer sur cet appareil');
- const test=h('button',{type:'button',hidden:true},'Envoyer un essai');
  const off=h('button',{type:'button',class:'ghost',hidden:true},'Désactiver sur cet appareil');
  const busy=async(btn,fn)=>{btn.disabled=true;try{await fn();}catch(x){toast(x.message,7000);}finally{btn.disabled=false;}await refresh();};
  on.onclick=()=>busy(on,async()=>{await enablePush();toast('Notifications activées sur cet appareil.');});
  off.onclick=()=>busy(off,async()=>{await disablePush();toast('Notifications désactivées sur cet appareil.');});
- test.onclick=()=>busy(test,async()=>{const sub=await currentSub();await api('/api/account?action=push-test',{method:'POST',body:{endpoint:sub?.endpoint}});toast('Notification d’essai envoyée.');});
+ const onTest=(dev,btn)=>busy(btn,async()=>{await api('/api/account?action=push-test',{method:'POST',body:{device:dev.id}});toast(dev.current?'Notification d’essai envoyée à cet appareil.':'Notification d’essai envoyée. Vérifiez l’appareil.');});
+ const onRemove=async(dev,btn)=>{
+  if(dev.current)return busy(btn,async()=>{await disablePush();toast('Notifications désactivées sur cet appareil.');});
+  if(!await confirmDialog('Cet appareil ne recevra plus les notifications de Disjonio. Vous pourrez les réactiver depuis l’appareil, dans Mon compte.',{title:'Retirer cet appareil ?',confirm:'Retirer'}))return;
+  await busy(btn,async()=>{await api('/api/account?action=push-unsubscribe',{method:'POST',body:{device:dev.id}});toast('Appareil retiré.');});
+ };
+ function showList(info){
+  const devs=info?.list||[];
+  list.replaceChildren(...devs.map(d=>deviceRow(d,{onTest,onRemove})));
+  list.hidden=listTitle.hidden=!devs.length;
+ }
  async function refresh(){
-  on.hidden=off.hidden=test.hidden=true;help.replaceChildren();
+  on.hidden=off.hidden=true;help.replaceChildren();
   const sup=pushSupport();
-  if(sup==='native'){status.textContent='Les notifications de l’application mobile ne sont pas encore offertes. Elles fonctionnent dans l’app web installée.';return;}
-  if(sup==='ios-install'){status.textContent='Installez d’abord Disjonio sur l’écran d’accueil pour recevoir des notifications.';help.append(iosHelp());return;}
-  if(sup==='unsupported'){status.textContent='Ce navigateur ne prend pas en charge les notifications.';return;}
   let info;
-  try{const sub=await currentSub();info=infoCache=await serverInfo(sub?.endpoint);
+  try{
+   const sub=sup==='ok'?await currentSub():null;
+   info=infoCache=await serverInfo(sub?.endpoint);
+   showList(info);
    if(!info.available){status.textContent='Les notifications ne sont pas encore activées sur ce serveur.';return;}
+   if(sup==='native'){status.textContent='Les notifications de l’application mobile ne sont pas encore offertes. Elles fonctionnent dans l’app web installée.';return;}
+   if(sup==='ios-install'){status.textContent='Installez d’abord Disjonio sur l’écran d’accueil pour recevoir des notifications sur cet appareil.';help.append(iosHelp());return;}
+   if(sup==='unsupported'){status.textContent='Ce navigateur ne prend pas en charge les notifications.';return;}
    const perm=Notification.permission;
    if(perm==='denied'){status.textContent='Les notifications sont bloquées pour Disjonio dans ce navigateur. Autorisez-les dans les réglages du site ou de l’appareil.';return;}
-   if(sub&&info.subscribed&&perm==='granted'){status.textContent=info.devices>1?`Activées sur cet appareil et ${info.devices-1} autre(s).`:'Activées sur cet appareil.';off.hidden=test.hidden=false;return;}
-   status.textContent=info.devices?`Désactivées sur cet appareil (activées sur ${info.devices} autre(s)).`:'Désactivées sur cet appareil.';on.hidden=false;
+   if(sub&&info.subscribed&&perm==='granted'){status.textContent='Activées sur cet appareil.';off.hidden=false;return;}
+   status.textContent='Désactivées sur cet appareil.';on.hidden=false;
   }catch{status.textContent='Impossible de vérifier les notifications (hors ligne ?).';}
  }
  const card=h('section',{class:'card form-card',id:'notifications'},h('fieldset',{class:'form-section'},h('legend',{text:'Notifications'}),
-  h('p',{class:'small muted',text:'Recevez sur cet appareil les invitations d’équipe, les demandes pour joindre votre équipe et leurs réponses, ainsi que les dossiers partagés ou remis.'}),
-  status,help),h('div',{class:'form-actions'},off,test,on));
+  h('p',{class:'small muted',text:'Recevez les invitations d’équipe, les demandes pour joindre votre équipe et leurs réponses, ainsi que les dossiers partagés ou remis, même quand Disjonio est fermé.'}),
+  status,help,listTitle,list),h('div',{class:'form-actions'},off,on));
  refresh();
  return card;
 }

@@ -12,7 +12,7 @@ import {loadPdfSettings} from './_lib/footers.js';
 import {teamAction} from './_lib/team.js';
 import {shareAction} from './_lib/shares.js';
 import {pushConfigured,vapidPublicKey} from './_lib/webpush.js';
-import {saveSubscription,removeSubscription,countDevices,hasSubscription,notifyUser} from './_lib/push.js';
+import {saveSubscription,removeSubscription,countDevices,hasSubscription,notifyDevices,listDevices,deviceEndpoint} from './_lib/push.js';
 
 const s=(v,max)=>String(v??'').trim().slice(0,max);
 function cleanProfile(p={},prev={}){
@@ -40,22 +40,31 @@ export default route(['GET','PUT','POST','DELETE'],async(req,res)=>{
  // Un compte électricien peut préparer son image de marque dès l'inscription ; elle s'applique aux PDF avec un forfait qui l'inclut (api/report.js).
  const canEditBrand=async()=>user.profile?.accountType==='pro'||await canBrand();
  if(req.method==='GET'&&action==='branding'){const ps=await loadPdfSettings(sql);return res.status(200).json({branding:user.branding||{},allowed:await canBrand(),editable:await canEditBrand(),footers:(ps.footers||[]).map(({id,label,text})=>({id,label,text})),legal:ps.legal||''});}
- // Notifications push : clé publique, abonnement de cet appareil, désabonnement et essai.
+ // Notifications push : clé publique, appareils inscrits, abonnement, retrait et essai (cet appareil ou un autre du compte).
  if(action.startsWith('push')){
   const d=req.method==='GET'?{}:body(req);
-  if(req.method==='GET'&&action==='push')return res.status(200).json({available:pushConfigured(),publicKey:vapidPublicKey(),devices:await countDevices(sql,user.id),subscribed:req.query?.endpoint?await hasSubscription(sql,user.id,String(req.query.endpoint)):false});
+  // Appareil visé : identifiant court de la liste, sinon l'adresse d'abonnement de l'appareil qui fait la demande.
+  const target=async()=>d.device?await deviceEndpoint(sql,user.id,String(d.device)):d.endpoint?String(d.endpoint):null;
+  if(req.method==='GET'&&action==='push'){
+   const endpoint=req.query?.endpoint?String(req.query.endpoint):'';
+   const list=await listDevices(sql,user.id,endpoint);
+   return res.status(200).json({available:pushConfigured(),publicKey:vapidPublicKey(),devices:list.length,subscribed:list.some(x=>x.current),list});
+  }
   if(req.method==='POST'&&action==='push-subscribe'){
    if(!pushConfigured())throw new HttpError(503,'Les notifications ne sont pas encore activées sur ce serveur.');
    await rateLimit(sql,'push:'+user.id,20,60);await recordAttempt(sql,'push:'+user.id);
    await saveSubscription(sql,user.id,d.subscription,req.headers['user-agent']);
    return res.status(201).json({ok:true,devices:await countDevices(sql,user.id)});
   }
-  if(req.method==='POST'&&action==='push-unsubscribe'){await removeSubscription(sql,user.id,d.endpoint);return res.status(200).json({ok:true,devices:await countDevices(sql,user.id)});}
+  if(req.method==='POST'&&action==='push-unsubscribe'){const ep=await target();if(ep)await removeSubscription(sql,user.id,ep);return res.status(200).json({ok:true,devices:await countDevices(sql,user.id)});}
   if(req.method==='POST'&&action==='push-test'){
-   await rateLimit(sql,'pushtest:'+user.id,6,10);await recordAttempt(sql,'pushtest:'+user.id);
-   const sent=await notifyUser(sql,user.id,'test',{},{url:'/app#/compte',endpoint:d.endpoint?String(d.endpoint):undefined});
-   if(!sent)throw new HttpError(502,'La notification d’essai n’a pas pu être envoyée à cet appareil. Désactivez puis réactivez les notifications.');
-   return res.status(200).json({ok:true,sent});
+   await rateLimit(sql,'pushtest:'+user.id,10,10);await recordAttempt(sql,'pushtest:'+user.id);
+   const ep=await target();
+   if(!ep)throw new HttpError(404,'Cet appareil n’est plus inscrit aux notifications.');
+   const r=await notifyDevices(sql,user.id,'test',{},{url:'/app#/compte',endpoint:ep});
+   if(r.gone)throw new HttpError(410,'Cet appareil ne reçoit plus les notifications (app désinstallée ou autorisation retirée). Il a été retiré de la liste.');
+   if(!r.sent)throw new HttpError(502,'La notification d’essai n’a pas pu être envoyée à cet appareil. Réessayez dans un moment.');
+   return res.status(200).json({ok:true,sent:r.sent});
   }
  }
  if(req.method==='GET')return res.status(200).json({user:publicUser(user)});

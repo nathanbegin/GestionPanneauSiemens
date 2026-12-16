@@ -1175,3 +1175,9 @@ header.topbar{padding-top:env(safe-area-inset-top,0px)}
  .company-actions>button{width:100%}
  .company-actions>button.primary{order:-1}
 }
+/* Notifications : appareils inscrits (Mon compte). */
+.push-devices{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:8px}
+.push-device{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line,#dde3e8);border-radius:10px}
+.push-device .pd-text{display:grid;gap:2px;flex:1;min-width:200px}
+.push-device .pd-text b{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.push-device .pd-actions{display:flex;gap:6px}

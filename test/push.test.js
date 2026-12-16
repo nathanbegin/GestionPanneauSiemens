@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createECDH,createHmac,createDecipheriv,createPublicKey,verify} from 'node:crypto';
 import {generateVapidKeys,vapidHeader,encryptPayload,validEndpoint,sendPush} from '../api/_lib/webpush.js';
-import {pushText,PUSH_EVENTS} from '../api/_lib/push.js';
+import {pushText,PUSH_EVENTS,deviceId,deviceLabel,listDevices,deviceEndpoint,notifyDevices} from '../api/_lib/push.js';
 
 const hmac=(k,d)=>createHmac('sha256',k).update(d).digest();
 // Déchiffrement côté navigateur (RFC 8291), écrit indépendamment pour vérifier le chiffrement du serveur.
@@ -71,4 +71,54 @@ test('textes des notifications en français et en anglais',()=>{
  for(const k of PUSH_EVENTS)for(const lang of ['fr','en']){const t=pushText(k,lang,{owner:'O',name:'N',who:'W',site:'S'});assert.ok(t.title&&t.body,k+' '+lang);assert.ok(!/undefined/.test(t.title+t.body),k);}
  assert.equal(pushText('joinRequest','en',{name:'Ana'}).body,'Ana asks to join your team.');
  assert.match(pushText('handoffTransfer','fr',{who:'Luc',site:'Chalet'}).body,/« Chalet »/);
+});
+
+test('noms des appareils tirés du navigateur',()=>{
+ assert.equal(deviceLabel('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1'),'iPhone · Safari');
+ assert.equal(deviceLabel('Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36'),'Android · Chrome');
+ assert.equal(deviceLabel('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 Edg/131.0'),'Windows · Edge');
+ assert.equal(deviceLabel('Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7) Gecko/20100101 Firefox/133.0'),'Mac · Firefox');
+ assert.equal(deviceLabel(''),'');
+ assert.equal(deviceId('https://fcm.googleapis.com/a'),deviceId('https://fcm.googleapis.com/a'));
+ assert.notEqual(deviceId('https://fcm.googleapis.com/a'),deviceId('https://fcm.googleapis.com/b'));
+ assert.equal(deviceId('x').length,22);
+});
+
+// Base de données simulée : répond selon le texte de la requête.
+function fakeSql(rows,user={profile:{lang:'fr'}}){
+ const log=[];
+ const sql=(parts,...vals)=>{const q=parts.join('?');log.push({q,vals});
+  if(/FROM app_users/.test(q))return Promise.resolve([user]);
+  if(/^\s*DELETE FROM app_push_subs WHERE endpoint/.test(q)){const i=rows.findIndex(r=>r.endpoint===vals[0]);if(i>=0)rows.splice(i,1);return Promise.resolve([]);}
+  if(/UPDATE app_push_subs/.test(q))return Promise.resolve([]);
+  if(/FROM app_push_subs/.test(q)){const uid=vals[0];let r=rows.filter(x=>x.user_id===uid);if(vals[1])r=r.filter(x=>x.endpoint===vals[1]);return Promise.resolve(r);}
+  return Promise.resolve([]);};
+ return {sql,log};
+}
+test('liste des appareils et essai sur un seul appareil',async()=>{
+ const k=generateVapidKeys();process.env.VAPID_PUBLIC_KEY=k.publicKey;process.env.VAPID_PRIVATE_KEY=k.privateKey;
+ const ua=createECDH('prime256v1');ua.generateKeys();
+ const keys={p256dh:ua.getPublicKey().toString('base64url'),auth:Buffer.alloc(16,7).toString('base64url')};
+ const rows=[
+  {endpoint:'https://web.push.apple.com/aaa',user_id:'u1',...keys,user_agent:'(iPhone) Version/18 Safari/604.1',created_at:'2026-12-16',last_sent_at:null},
+  {endpoint:'https://fcm.googleapis.com/fcm/send/bbb',user_id:'u1',...keys,user_agent:'(Windows NT 10.0) Chrome/131.0 Safari/537.36',created_at:'2026-12-15',last_sent_at:null},
+  {endpoint:'https://fcm.googleapis.com/fcm/send/zzz',user_id:'u2',...keys,user_agent:'',created_at:'2026-12-15',last_sent_at:null},
+ ];
+ const {sql}=fakeSql(rows);
+ const list=await listDevices(sql,'u1','https://web.push.apple.com/aaa');
+ assert.deepEqual(list.map(d=>[d.label,d.current]),[['iPhone · Safari',true],['Windows · Chrome',false]]);
+ assert.ok(list.every(d=>!('endpoint' in d)),'l’adresse d’abonnement ne sort pas du serveur');
+ assert.equal(await deviceEndpoint(sql,'u1',list[1].id),'https://fcm.googleapis.com/fcm/send/bbb');
+ assert.equal(await deviceEndpoint(sql,'u1',deviceId('https://fcm.googleapis.com/fcm/send/zzz')),null,'appareil d’un autre compte');
+ const real=globalThis.fetch;const hits=[];
+ try{
+  globalThis.fetch=async url=>{hits.push(url);return {status:201};};
+  const r=await notifyDevices(sql,'u1','test',{},{endpoint:'https://fcm.googleapis.com/fcm/send/bbb'});
+  assert.deepEqual(r,{sent:1,gone:0,failed:0});
+  assert.deepEqual(hits,['https://fcm.googleapis.com/fcm/send/bbb']);
+  globalThis.fetch=async()=>({status:410});
+  const g=await notifyDevices(sql,'u1','test',{},{endpoint:'https://web.push.apple.com/aaa'});
+  assert.deepEqual(g,{sent:0,gone:1,failed:0});
+  assert.equal(rows.some(x=>x.endpoint==='https://web.push.apple.com/aaa'),false,'appareil expiré retiré');
+ }finally{globalThis.fetch=real;delete process.env.VAPID_PUBLIC_KEY;delete process.env.VAPID_PRIVATE_KEY;}
 });
