@@ -29,7 +29,7 @@ export default route(['GET','POST'],async(req,res)=>{
  // Conditions affichées sous le bouton de paiement Stripe (reprennent la section 7 des conditions).
  const termsUrl=base+'/conditions#annulation';
  const subTerms={submit:{message:`Annulation en tout temps depuis « Mon abonnement » dans Disjonio : elle prend effet immédiatement, arrête les renouvellements, et vous êtes remboursé au prorata de la période payée non utilisée, sur votre moyen de paiement d’origine. [Conditions d’annulation et de remboursement](${termsUrl})`}};
- const packTerms={submit:{message:`Achat unique, sans abonnement ni renouvellement. [Conditions d’utilisation](${base}/conditions)`}};
+ const packTerms={submit:{message:`Achat unique, sans abonnement ni renouvellement. Avant l’expiration, les panneaux non utilisés sont remboursables au prorata sur demande. [Conditions d’annulation et de remboursement](${termsUrl})`}};
   const customer=await ensureCustomer(sql,user);
   if(data.pack){
    let [pack]=await sql`SELECT * FROM app_packs WHERE id=${String(data.pack)} AND active`;
