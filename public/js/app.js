@@ -197,8 +197,8 @@ const setPref=(k,v)=>{try{localStorage.setItem(k,v);}catch{}};
 function viewToggle(key,target){
  let mode=getPref(key,'grid')==='list'?'list':'grid';
  const apply=()=>{target.classList.toggle('list',mode==='list');for(const b of box.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.mode===mode)),b.classList.toggle('on',b.dataset.mode===mode);};
- const mk=(m,label)=>h('button',{type:'button','data-mode':m,onclick:()=>{mode=m;setPref(key,m);apply();}},label);
- const box=h('div',{class:'view-switch',role:'group','aria-label':'Affichage : tuiles ou liste'},mk('grid','▦ Tuiles'),mk('list','☰ Liste'));
+ const mk=(m,ic,label)=>h('button',{type:'button','data-mode':m,'data-no-icon':'',onclick:()=>{mode=m;setPref(key,m);apply();}},icon(ic,16),h('span',{text:label}));
+ const box=h('div',{class:'view-switch',role:'group','aria-label':'Affichage : tuiles ou liste'},mk('grid','grid','Tuiles'),mk('list','list','Liste'));
  apply();return box;
 }
 // ---------- Sites ----------
@@ -214,7 +214,8 @@ async function sitesView(){
  // Hors ligne : seuls les sites téléchargés sont consultables.
  let sites=allSites;
  if(net.offline){const ok=new Set((await listDownloads()).map(d=>d.id));sites=allSites.filter(x=>ok.has(x.id));}
- const chip=usage&&h('a',{class:'usage-chip',href:'#/abonnement'},h('b',{text:usage.plan.name}),usage.limit==null?`${usage.used} panneaux`:`${usage.used} / ${usage.limit} panneaux${usage.plan.quotaType==='monthly'?' ce mois-ci':''}`,usage.credits?` · +${usage.credits} prépayés`:'',usage.canCreatePanel?'':' · Augmenter →',usage.limit>0?(()=>{const pc=Math.min(100,Math.round(usage.used/usage.limit*100));return h('span',{class:'usage-bar'+(pc>=100?' full':pc>=80?' warn':''),role:'progressbar','aria-valuemin':'0','aria-valuemax':String(usage.limit),'aria-valuenow':String(usage.used),'aria-label':`Quota utilisé : ${pc} %`},h('i',{style:{width:pc+'%'}}));})():null);
+ // Carte du forfait : nom à gauche, utilisation à droite, barre de progression dessous (lien vers « Mon abonnement »).
+ const plan=usage&&h('a',{class:'card plan-card',href:'#/abonnement','aria-label':`${usage.plan.name} : voir mon abonnement`},h('div',{class:'plan-row'},h('b',{class:'plan-name',text:usage.plan.name}),h('span',{class:'plan-usage'},usage.limit==null?`${usage.used} panneaux`:`${usage.used} / ${usage.limit} panneaux${usage.plan.quotaType==='monthly'?' ce mois-ci':''}`,usage.credits?` · +${usage.credits} prépayés`:'',usage.canCreatePanel?'':' · Augmenter →')),usage.limit>0?(()=>{const pc=Math.min(100,Math.round(usage.used/usage.limit*100));return h('span',{class:'usage-bar'+(pc>=100?' full':pc>=80?' warn':''),role:'progressbar','aria-valuemin':'0','aria-valuemax':String(usage.limit),'aria-valuenow':String(usage.used),'aria-label':`Quota utilisé : ${pc} %`},h('i',{style:{width:Math.max(pc,1)+'%'}}));})():null);
  const create=()=>siteDialog(null,async f=>{const {site}=await api('/api/sites',{method:'POST',body:f});toast('Site créé. Ajoutez maintenant un panneau.');location.hash='#/sites/'+site.id;});
  const first=state.user.name.split(' ')[0];
  const nudge=state.demo?null:companyNudge(state.user);
@@ -231,7 +232,7 @@ async function sitesView(){
  const resumeBox=resume.length?h('section',{class:'resume','aria-label':'Reprendre le travail'},h('h2',{class:'resume-title',text:'Reprendre le travail'}),h('div',{class:'resume-cards'},...resume.map(r=>h('a',{class:'card resume-card',href:'#/panneaux/'+r.id},h('b',{text:(r.tag?r.tag+' · ':'')+r.name}),h('span',{class:'small muted',text:r.site}),h('span',{class:'resume-cta',text:r.toConfirm>0?`Continuer le relevé — ${r.toConfirm} circuit${r.toConfirm>1?'s':''} à confirmer`:'Rouvrir le panneau'}))))):null;
 // Recherche sur l'ensemble des sites : site, client, panneau, circuit, appareil.
  const found=h('div',{class:'search-results',role:'region','aria-live':'polite'});let timer=0,seq=0;
- const gsearch=h('label',{class:'search global-search'},h('span',{'aria-hidden':'true',text:'⌕'}),h('input',{type:'search',placeholder:'Rechercher dans tous mes sites : chauffe-eau, client, SP-GAR…','aria-label':'Rechercher dans tous mes sites',oninput:e=>{
+ const gsearch=h('label',{class:'search global-search'},h('span',{'aria-hidden':'true',text:'⌕'}),h('input',{type:'search',placeholder:'Rechercher un site…',title:'Recherche dans tous mes sites : site, client, panneau, circuit, appareil','aria-label':'Rechercher dans tous mes sites',oninput:e=>{
   clearTimeout(timer);const q=e.target.value.trim();
   if(q.length<2){found.replaceChildren();gridWrap.hidden=false;return;}
   timer=setTimeout(async()=>{const my=++seq;try{const r=await api('/api/sites?search='+encodeURIComponent(q));if(my!==seq)return;gridWrap.hidden=true;
@@ -239,20 +240,31 @@ async function sitesView(){
    found.replaceChildren(r.results.length?h('div',{class:'result-list'},...r.results.map(x=>h('a',{class:'result card',href:x.panelId?'#/panneaux/'+x.panelId+(x.type==='circuit'?'/panel':''):'#/sites/'+x.siteId,onclick:()=>{if(x.type==='circuit'){try{sessionStorage.setItem('mp_goto_circuit',x.circuitId);}catch{}}}},h('span',{class:'ico','aria-hidden':'true',text:icon[x.type]}),h('span',{},h('b',{text:x.title}),h('small',{class:'muted',text:x.sub}))))):h('p',{class:'muted',text:'Aucun résultat.'}));
   }catch(err){if(my===seq)found.replaceChildren(h('p',{class:'error',text:err.message}));}},250);}}));
  const gridWrap=h('div');
- const grid=h('div',{class:'cards'},...sites.map(s=>h('a',{class:'card site-card',href:'#/sites/'+s.id},
-   h('div',{},h('h2',{text:s.name}),s.shared&&h('span',{class:'badge shared',text:`👥 Partagé par ${s.shared.by}`}),h('div',{class:'addr',text:siteAddress(s)||'Adresse à préciser'}),s.client&&h('div',{class:'addr',text:'Client : '+s.client})),
-   h('div',{class:'chips'},s.panels.length?s.panels.map(p=>h('span',{class:'badge '+(p.progress===100?'ok':''),text:`${p.tag||p.name} · ${p.progress} %`})):h('span',{class:'badge warn',text:'Aucun panneau'})),
-   h('div',{class:'small muted',text:'Modifié '+fmtRelative(s.updatedAt)}))),
-   h('button',{type:'button',class:'add-card',onclick:create},'+ Ajouter un site'));
- const bmS=sites.length>1&&!state.demo&&!net.offline?batchManage({grid,cardSel:'.site-card',items:sites,noun:'site',url:'/api/sites?id=',after:route}):null;
- return h('div',{class:'container'},
-  h('div',{class:'page-head'},h('div',{},h('div',{class:'eyebrow',text:`${lang==="en"?"Hello":"Bonjour"} ${first}`}),h('h1',{text:'Mes sites'}),h('div',{class:'sub',text:`${sites.length} site${sites.length>1?'s':''} · ${sites.reduce((n,s)=>n+s.panelCount,0)} panneau${sites.reduce((n,s)=>n+s.panelCount,0)>1?'x':''}`})),h('div',{class:'page-actions'},chip,viewToggle('mp_sites_view',grid),bmS?.btn||'',h('button',{type:'button',onclick:()=>trashDialog({onRestored:route})},'🗑 Corbeille'),h('button',{type:'button',class:'primary',onclick:create},'+ Nouveau site'))),
-  inviteBox||'',nudge||'',pnudge||'',bmS?.bar||'',gsearch,found,(()=>{gridWrap.append(resumeBox||'',grid);return gridWrap;})());
+ // Tuile de site : nom et localité à gauche, filet vertical, état des panneaux et date de modification à droite, chevron.
+ const locality=s=>[s.city,s.province].filter(Boolean).join(' (')+(s.city&&s.province?')':'');
+ const panelChips=s=>{
+  if(!s.panels.length)return [h('span',{class:'badge warn',text:'Aucun panneau'})];
+  // Seuls les panneaux dont le relevé n'est pas terminé sont signalés ; un site complet n'affiche que sa date.
+  const open=s.panels.filter(p=>p.progress<100);
+  return [...open.slice(0,2).map(p=>h('span',{class:'badge',text:`${p.tag||p.name} · ${p.progress} %`})),open.length>2?h('span',{class:'badge',text:`+${open.length-2}`}):null];
+ };
+ const grid=h('div',{class:'cards site-tiles'},...sites.map(s=>h('a',{class:'card site-card',href:'#/sites/'+s.id},
+   h('div',{class:'st-id'},h('h2',{text:s.name}),h('div',{class:'addr',text:locality(s)||'Adresse à préciser'}),s.client&&h('div',{class:'addr client',text:'Client : '+s.client})),
+   h('div',{class:'st-meta'},(s.shared||s.panels.some(p=>p.progress<100)||!s.panels.length)&&h('div',{class:'chips'},s.shared&&h('span',{class:'badge shared',text:`👥 Partagé par ${s.shared.by}`}),...panelChips(s)),
+    h('div',{class:'st-date',text:'Modifié '+fmtDate(s.updatedAt)})),
+   h('span',{class:'st-go','aria-hidden':'true'},icon('chevron',22)))));
+ const bmS=sites.length>1&&!state.demo&&!net.offline?batchManage({grid,cardSel:'.site-card',items:sites,noun:'site',url:'/api/sites?id=',after:route,compact:true}):null;
+ const nPanels=sites.reduce((n,s)=>n+s.panelCount,0);
+ return h('div',{class:'container sites-page'},
+  h('div',{class:'page-head'},h('div',{},h('div',{class:'eyebrow',text:`${lang==="en"?"Hello":"Bonjour"} ${first}`}),h('h1',{text:'Mes sites'}),h('div',{class:'sub',text:`${sites.length} site${sites.length>1?'s':''} · ${nPanels} panneau${nPanels>1?'x':''}`}))),
+  h('div',{class:'sites-top'},plan||'',h('div',{class:'sites-actions'},bmS?.btn||'',h('button',{type:'button',class:'icon-btn','aria-label':'Corbeille',title:'Corbeille : sites et panneaux supprimés, récupérables 30 jours','data-no-icon':'',onclick:()=>trashDialog({onRestored:route})},icon('trash',22)),h('button',{type:'button',class:'primary new-site',onclick:create},'+ Nouveau site'))),
+  inviteBox||'',nudge||'',pnudge||'',bmS?.bar||'',
+  h('div',{class:'sites-tools'},viewToggle('mp_sites_view',grid),gsearch),found,(()=>{gridWrap.append(resumeBox||'',grid);return gridWrap;})());
 }
 
 
 // Sélection multiple pour supprimer plusieurs sites / panneaux d'un coup (corbeille 30 jours).
-function batchManage({grid,cardSel,items,noun,url,after}){
+function batchManage({grid,cardSel,items,noun,url,after,compact=false}){
  let on=false;const sel=new Set();
  const cards=[...grid.querySelectorAll(cardSel)];cards.forEach((c,i)=>{c.dataset.id=items[i].id;});
  const count=h('b',{text:'0'});
@@ -265,7 +277,11 @@ function batchManage({grid,cardSel,items,noun,url,after}){
  const all=h('button',{type:'button',onclick:()=>{const eligible=items.filter(i=>!i.shared).map(i=>i.id);if(sel.size===eligible.length)sel.clear();else eligible.forEach(i=>sel.add(i));refresh();}},'Tout sélectionner');
  const bar=h('div',{class:'batch-bar'},h('span',{},count,' sélectionné(s)'),all,delBtn);bar.hidden=true;
  grid.addEventListener('click',e=>{if(!on)return;const c=e.target.closest(cardSel);if(!c)return;e.preventDefault();const it=items.find(i=>i.id===c.dataset.id);if(!it||it.shared)return;sel.has(it.id)?sel.delete(it.id):sel.add(it.id);refresh();},true);
- const btn=h('button',{type:'button',onclick:()=>{on=!on;sel.clear();grid.classList.toggle('selecting',on);bar.hidden=!on;btn.textContent=on?'Terminer':'☑ Sélectionner';refresh();}},'☑ Sélectionner');
+ const nouns=noun==='panneau'?'panneaux':noun+'s';
+ // compact : bouton icône (case cochée) ; l'état actif se voit au bouton enfoncé et à « Terminer » dans la barre.
+ const toggle=()=>{on=!on;sel.clear();grid.classList.toggle('selecting',on);bar.hidden=!on;if(compact){btn.classList.toggle('on',on);btn.setAttribute('aria-pressed',String(on));btn.setAttribute('aria-label',on?'Terminer la sélection':`Sélectionner des ${nouns}`);}else btn.textContent=on?'Terminer':'☑ Sélectionner';refresh();};
+ const btn=compact?h('button',{type:'button',class:'icon-btn','aria-pressed':'false','aria-label':`Sélectionner des ${nouns}`,title:`Sélectionner plusieurs ${nouns} (suppression multiple)`,'data-no-icon':'',onclick:toggle},icon('checksq',22)):h('button',{type:'button',onclick:toggle},'☑ Sélectionner');
+ if(compact)bar.append(h('button',{type:'button',class:'ghost',onclick:toggle},'Terminer'));
  return {btn,bar};
 }
 
@@ -333,24 +349,46 @@ async function siteView(id){
  const edit=()=>siteDialog(site,async f=>{await api('/api/sites?id='+site.id,{method:'PUT',body:f});toast('Site modifié.');route();});
  const remove=async()=>{if(!await confirmDialog(`Supprimer « ${site.name} », ses ${panels.length} panneau(x) et tous leurs circuits ? Il sera placé dans la corbeille pendant 30 jours : vous pourrez le restaurer.`,{title:'Supprimer le site',confirm:'Mettre à la corbeille',danger:true}))return;await api('/api/sites?id='+site.id,{method:'DELETE'});toast('Site placé dans la corbeille (30 jours).');location.hash='#/sites';};
  const report=async()=>{try{toast('Génération du rapport du site…');await openDocument({site:site.id,kind:'report'});}catch(e){toast(e.message);}};
+ // Tuile de panneau : repère, nom, type et chevron ; emplacement ; avancement ; circuits identifiés et positions / ampères.
+ const plural=(n,one,many)=>`${n} ${n>1?many:one}`;
  const panelCards=panels.map(p=>h('a',{class:'card panel-card',href:'#/panneaux/'+p.id},
-  h('div',{class:'row'},h('span',{class:'badge tag',text:p.tag||'—'}),h('span',{text:p.kind})),
-  h('div',{},h('h2',{text:p.name}),h('div',{class:'loc',text:'📍 '+(p.location||'Emplacement à préciser')+(p.details?.building?' · '+p.details.building:'')})),
+  h('div',{class:'pc-head'},h('span',{class:'badge tag',text:p.tag||'–'}),h('h2',{text:p.name}),h('span',{class:'pc-kind',text:p.kind}),h('span',{class:'st-go','aria-hidden':'true'},icon('chevron',20))),
+  h('div',{class:'loc',text:'📍 '+(p.location||'Emplacement à préciser')+(p.details?.building?' · '+p.details.building:'')}),
   h('div',{class:'progress','aria-label':`Avancement ${p.stats.progress} %`},h('i',{style:{width:p.stats.progress+'%'}})),
-  h('div',{class:'row'},h('span',{text:`${p.stats.identified} identifiés · ${p.stats.toConfirm} à confirmer`}),h('span',{text:`${p.positions} pos.${p.details?.mainAmps?' · '+p.details.mainAmps+' A':''}`}))));
- return h('div',{class:'container'},
-  h('div',{class:'page-head'},
-   h('div',{},h('div',{class:'eyebrow',text:'Site'}),h('h1',{text:site.name}),h('div',{class:'sub',text:siteAddress(site)||'Adresse à préciser'}),site.client&&h('div',{class:'sub',text:'Client : '+site.client})),
-   h('div',{class:'page-actions'},site.shared?h('span',{class:'badge shared',text:`👥 Partagé par ${site.shared.by} · ${site.shared.role==='edit'?'modification':'lecture seule'}`}):h('button',{type:'button',class:'needs-net',onclick:()=>shareDialog({siteId:site.id,title:site.name})},'👥 Partager'),!site.shared||site.shared.role==='edit'?h('button',{type:'button',onclick:edit},'Modifier'):null,offlineBtn,!site.shared&&!net.offline&&!state.demo?h('button',{type:'button',class:'needs-net',onclick:handoff},'🤝 Remettre au client'):null,panels.length?h('button',{type:'button',class:'needs-net',onclick:report},'📄 Rapport PDF du site'):null,h('button',{type:'button',class:'primary needs-net',onclick:addPanel},'+ Ajouter un panneau'))),
+  h('div',{class:'row'},h('span',{text:`${plural(p.stats.identified,'identifié','identifiés')} · ${p.stats.toConfirm} à confirmer`}),h('span',{text:`${p.positions} pos.${p.details?.mainAmps?' · '+p.details.mainAmps+' A':''}`}))));
+ const canEdit=!site.shared||site.shared.role==='edit';
+ // « ⋯ » : les actions moins fréquentes du site (hors ligne, remise au client, rapport, suppression).
+ const moreMenu=(()=>{
+  const item=(label,fn,cls='')=>h('button',{type:'button',role:'menuitem',class:cls,onclick:fn},label);
+  const items=[
+   offlineBtn&&item(dlRec?'📥 Hors ligne ✓':'📥 Rendre disponible hors ligne',()=>offlineBtn.click()),
+   !site.shared&&!net.offline&&!state.demo&&item('🤝 Remettre au client',handoff,'needs-net'),
+   panels.length&&item('📄 Rapport PDF du site',report,'needs-net'),
+   !site.shared&&item('🗑 Supprimer ce site',remove,'needs-net danger-item')].filter(Boolean);
+  if(!items.length)return null;
+  const menu=h('div',{class:'menu',role:'menu'},...items);
+  const btn=h('button',{type:'button',class:'icon-btn','aria-haspopup':'menu','aria-expanded':'false','aria-label':'Plus d’actions',title:'Plus d’actions','data-no-icon':''},icon('more',24));
+  btn.onclick=e=>{e.stopPropagation();const open=menu.classList.toggle('open');btn.setAttribute('aria-expanded',String(open));};
+  return h('div',{class:'user-menu more-menu site-more'},btn,menu);
+ })();
+ const facts=h('dl',{class:'facts'},h('dt',{text:'Adresse'}),h('dd',{text:siteAddress(site)||'—'}),h('dt',{text:'Client'}),h('dd',{text:site.client||'—'}),h('dt',{text:'Panneaux'}),h('dd',{text:String(panels.length)}),h('dt',{text:'Modifié'}),h('dd',{text:fmtRelative(site.updatedAt)}));
+ const bm0=panels.length>1&&!site.shared&&!state.demo&&!net.offline;
+ return h('div',{class:'container site-page'},
+  h('div',{class:'page-head'},h('div',{},h('div',{class:'eyebrow',text:'Site'}),h('h1',{text:site.name}))),
+  // Carte du site : adresse, client et nombre de panneaux ; crayon pour modifier.
+  h('div',{class:'card site-info'},
+   h('div',{class:'si-text'},h('div',{class:'si-addr',text:siteAddress(site)||'Adresse à préciser'}),h('div',{class:'si-sub',text:[site.client?'Client : '+site.client:'',plural(panels.length,'panneau','panneaux')].filter(Boolean).join(' · ')}),site.shared&&h('span',{class:'badge shared',text:`👥 Partagé par ${site.shared.by} · ${site.shared.role==='edit'?'modification':'lecture seule'}`})),
+   canEdit&&h('button',{type:'button',class:'icon-btn si-edit','aria-label':'Modifier le site',title:'Modifier le site','data-no-icon':'',onclick:edit},icon('pencil',22))),
+  h('div',{class:'site-actions'},h('button',{type:'button',class:'primary needs-net add-panel',onclick:addPanel},'+ Ajouter un panneau'),site.shared?null:h('button',{type:'button',class:'needs-net',onclick:()=>shareDialog({siteId:site.id,title:site.name})},'👥 Partager'),moreMenu),
   h('div',{class:'split'},
    h('section',{'aria-label':'Panneaux'},
-    panels.length?(()=>{const g=h('div',{class:'cards'},...panelCards,h('button',{type:'button',class:'add-card',onclick:addPanel},'+ Ajouter un panneau'));const bm=panels.length>1&&!site.shared&&!state.demo&&!net.offline?batchManage({grid:g,cardSel:'.panel-card',items:panels,noun:'panneau',url:'/api/panels?id=',after:route}):null;return h('div',{},h('div',{class:'cards-toolbar'},bm?.btn||'',viewToggle('mp_panels_view',g)),bm?.bar||'',g);})()
+    panels.length?(()=>{const g=h('div',{class:'cards panel-tiles'},...panelCards);const bm=bm0?batchManage({grid:g,cardSel:'.panel-card',items:panels,noun:'panneau',url:'/api/panels?id=',after:route,compact:true}):null;
+     return h('div',{},h('div',{class:'card panels-bar'},bm?.btn||'',h('h2',{text:'Panneaux'}),viewToggle('mp_panels_view',g)),bm?.bar||'',g);})()
      :h('div',{class:'card empty-state'},h('div',{class:'ico',text:'▦'}),h('h2',{text:'Aucun panneau pour l’instant'}),h('p',{text:'Ajoutez le panneau principal. Vous pourrez ensuite ajouter les sous-panneaux (garage, atelier, logement…) et indiquer lequel alimente l’autre.'}),h('div',{class:'page-actions center'},h('button',{type:'button',class:'primary lg',onclick:addPanel},'+ Ajouter le panneau principal')))),
    h('aside',{class:'stack'},
     panels.length>0&&h('div',{class:'card side-card'},h('h3',{text:'Hiérarchie d’alimentation'}),tree(panels)),
-    h('div',{class:'card side-card'},h('h3',{text:'Informations'}),h('dl',{class:'facts'},h('dt',{text:'Adresse'}),h('dd',{text:siteAddress(site)||'—'}),h('dt',{text:'Client'}),h('dd',{text:site.client||'—'}),h('dt',{text:'Panneaux'}),h('dd',{text:String(panels.length)}),h('dt',{text:'Modifié'}),h('dd',{text:fmtRelative(site.updatedAt)})),site.notes&&h('p',{class:'small muted mt',text:site.notes})),
-    panels.length>=2&&library&&h('a',{class:'btn',href:`#/comparer/${panels[0].id}/${panels[1].id}`},'⇄ Comparer des panneaux'),
-    site.shared?null:h('button',{type:'button',class:'danger needs-net',onclick:remove},'Supprimer ce site'))));
+    h('details',{class:'card side-card site-facts'},h('summary',{},h('span',{text:'Informations du site'}),h('span',{class:'st-go','aria-hidden':'true'},icon('chevron',20))),facts,site.notes&&h('p',{class:'small muted mt',text:site.notes})),
+    panels.length>=2&&library&&h('a',{class:'btn compare-btn',href:`#/comparer/${panels[0].id}/${panels[1].id}`},'⇄ Comparer des panneaux'))));
 }
 
 // ---------- Compte ----------

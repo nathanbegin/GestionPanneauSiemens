@@ -1181,3 +1181,126 @@ header.topbar{padding-top:env(safe-area-inset-top,0px)}
 .push-device .pd-text{display:grid;gap:2px;flex:1;min-width:200px}
 .push-device .pd-text b{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .push-device .pd-actions{display:flex;gap:6px}
+
+/* Mes sites (2.74.0) : résumé, carte du forfait, rangée d'actions, tuiles / liste + recherche, tuiles de site horizontales */
+.sites-page .page-head{margin-bottom:14px}
+.sites-page .page-head .sub{font-size:17px}
+.sites-top{display:flex;flex-direction:column;gap:16px;margin-bottom:22px}
+.plan-card{display:grid;gap:12px;padding:16px 20px;text-decoration:none;color:var(--ink);border-radius:14px}
+.plan-card:hover{background:#f6f8f3}
+.plan-row{display:flex;justify-content:space-between;align-items:baseline;gap:6px 14px;flex-wrap:wrap}
+.plan-name{font-size:17px;font-weight:700}
+.plan-usage{color:var(--muted);font-size:14.5px}
+.plan-card .usage-bar{height:7px;background:#e3e8e0}
+.sites-actions{display:flex;gap:12px;align-items:stretch}
+.sites-actions>button{min-height:52px;border-radius:12px}
+.icon-btn{width:58px;padding:0;flex:none;color:var(--ink)}
+.icon-btn.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.sites-actions .new-site{flex:1;font-size:17px;font-weight:600}
+.sites-tools{display:flex;gap:12px;align-items:center;margin-bottom:18px}
+.sites-tools .view-switch{flex:none;border-radius:12px;padding:4px;background:#e6ebe3}
+.sites-tools .view-switch button{padding:8px 14px;font-size:15px;font-weight:600;border-radius:9px;gap:8px;min-height:40px}
+.sites-tools .view-switch button .ic{flex:none}
+.sites-tools .global-search{flex:1;min-width:0;max-width:560px;margin:0}
+.sites-tools .global-search input{min-height:48px;border-radius:12px}
+.sites-page .site-tiles{grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px}
+.sites-page .site-tiles .site-card{display:grid;grid-template-columns:minmax(64px,34%) minmax(0,1fr) auto;align-items:center;gap:0;padding:18px 16px 18px 22px;border-radius:14px}
+.sites-page .site-tiles .site-card:hover{transform:none}
+.st-id{min-width:0;padding-right:18px}
+.sites-page .st-id h2{font-size:21px;font-weight:700;margin:0;overflow-wrap:anywhere}
+.sites-page .st-id .addr{font-size:15px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st-meta{min-width:0;border-left:1px solid var(--line);padding:4px 10px 4px 22px;display:grid;gap:8px;align-self:stretch;align-content:center}
+.st-meta .chips{display:flex;flex-wrap:wrap;gap:6px}
+.st-meta .chips .badge{font-size:14px;padding:5px 12px}
+.st-meta .chips .badge.shared{margin:0}
+.st-date{color:var(--muted);font-size:15.5px}
+.st-go{color:var(--muted);display:flex;align-items:center}
+/* Liste : une ligne par site, plus serrée */
+.sites-page .site-tiles.list{grid-template-columns:1fr;gap:8px}
+.sites-page .site-tiles.list .site-card{grid-template-columns:minmax(0,1fr) auto auto;padding:12px 14px 12px 18px;border-radius:12px}
+.sites-page .site-tiles.list .st-id{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap}
+.sites-page .site-tiles.list .st-id h2{font-size:17px}
+.sites-page .site-tiles.list .st-id .addr{margin:0;font-size:14px}
+.sites-page .site-tiles.list .st-meta{border-left:0;padding:0 10px;display:flex;align-items:center;gap:10px}
+.sites-page .site-tiles.list .st-date{font-size:14px;white-space:nowrap}
+@media (max-width:900px){
+ .sites-page .site-tiles{grid-template-columns:1fr}
+}
+@media (min-width:901px){
+ .sites-top{flex-direction:row;align-items:stretch}
+ .sites-top .plan-card{flex:1;max-width:620px}
+ .sites-top .sites-actions{margin-left:auto}
+ .sites-actions .new-site{flex:none;padding:0 26px}
+}
+@media (max-width:720px){
+ .sites-page .page-head{margin-bottom:12px}
+ .sites-page .page-head .eyebrow{display:none}
+ .sites-page .page-head h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+ .sites-page .page-head .sub{margin-top:0}
+ .sites-tools .view-switch button{padding:8px 11px}
+ .sites-page .site-tiles .site-card{padding:16px 12px 16px 18px}
+ .sites-page .st-id h2{font-size:20px}
+ .st-meta{padding-left:16px}
+ .sites-page .site-tiles.list .st-meta .chips{display:none}
+}
+@media (max-width:380px){.sites-tools .view-switch button span{display:none}}
+
+/* Vue d'un site (2.74.0) : carte adresse + crayon, rangée d'actions, barre « Panneaux », tuiles de panneau, infos repliables */
+.site-page .page-head{margin-bottom:14px}
+.site-info{display:flex;align-items:center;gap:0;padding:14px 12px 14px 20px;margin-bottom:16px;border-radius:14px}
+.si-text{flex:1;min-width:0;display:grid;gap:4px;color:var(--muted);font-size:15.5px;padding-right:14px}
+.si-addr{color:var(--ink-2);overflow-wrap:anywhere}
+.si-text .badge.shared{justify-self:start;margin:2px 0 0}
+.si-edit{border:0;border-left:1px solid var(--line);border-radius:0;background:transparent;width:56px;min-height:44px;padding-left:8px}
+.si-edit:hover{background:transparent;color:var(--green)}
+.site-actions{display:flex;gap:12px;align-items:stretch;margin-bottom:20px}
+.site-actions>button,.site-actions .site-more>button{min-height:50px;border-radius:12px}
+.site-actions .add-panel{flex:1;font-size:16.5px;font-weight:600}
+.site-actions>button:not(.add-panel){padding:0 18px;font-weight:600}
+.site-more>.icon-btn{width:62px;height:100%}
+.site-more .menu{right:0;left:auto;min-width:240px}
+.menu .danger-item{color:var(--danger)}
+.panels-bar{display:flex;align-items:center;gap:14px;padding:6px 6px 6px 14px;margin-bottom:14px;border-radius:14px}
+.panels-bar h2{font-size:19px;margin:0;flex:1}
+.panels-bar>.icon-btn{border:0;background:transparent;width:44px;min-height:44px}
+.panels-bar>.icon-btn.on{background:var(--ink);color:#fff}
+.panels-bar .view-switch{border-radius:12px;padding:4px;background:#e6ebe3}
+.panels-bar .view-switch button{padding:8px 14px;font-size:15px;font-weight:600;border-radius:9px;gap:8px;min-height:40px}
+.site-page .panel-tiles{grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+.site-page .panel-tiles .panel-card{gap:10px;padding:16px 18px 14px;border-radius:14px}
+.site-page .panel-tiles .panel-card:hover{transform:none}
+.pc-head{display:flex;align-items:center;gap:12px;min-width:0}
+.pc-head .badge.tag{flex:none;font-size:14px;padding:5px 12px;min-width:46px;justify-content:center}
+.site-page .pc-head h2{font-size:20px;font-weight:700;margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc-kind{color:var(--muted);font-size:15px;white-space:nowrap}
+.site-page .panel-card .loc{font-size:15px}
+.site-page .panel-card .progress{height:9px}
+.site-page .panel-card .progress i{background:linear-gradient(90deg,var(--green),#6fbf86)}
+.site-page .panel-card .row{font-size:14.5px}
+/* Liste : une ligne compacte par panneau */
+.site-page .panel-tiles.list{grid-template-columns:1fr;gap:8px}
+.site-page .panel-tiles.list .panel-card{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(90px,.6fr) auto;align-items:center;gap:6px 18px;padding:12px 16px}
+.site-page .panel-tiles.list .pc-head{grid-column:1}
+.site-page .panel-tiles.list .pc-head .st-go{display:none}
+.site-page .panel-tiles.list .pc-head h2{font-size:17px}
+.site-page .panel-tiles.list .row{gap:12px}
+.site-facts summary{display:flex;justify-content:space-between;align-items:center;cursor:pointer;list-style:none;font-weight:700;font-size:17px;color:var(--ink)}
+.site-facts summary::-webkit-details-marker{display:none}
+.site-facts summary .st-go{transition:transform .15s}
+.site-facts[open] summary{margin-bottom:12px}
+.site-facts[open] summary .st-go{transform:rotate(90deg)}
+.site-page .side-card h3{font-size:17px;font-weight:700}
+.compare-btn{width:100%;min-height:52px;border-radius:12px;font-weight:600;font-size:16px}
+@media (min-width:981px){.site-page .split{grid-template-columns:minmax(0,1fr) 340px}}
+@media (max-width:720px){
+ .site-page .page-head{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;margin:0}
+ .site-actions{gap:10px}
+ .site-actions>button:not(.add-panel){padding:0 14px}
+ .site-more>.icon-btn{width:54px}
+ .panels-bar .view-switch button{padding:8px 11px}
+ .site-page .panel-tiles{grid-template-columns:1fr}
+ .site-page .panel-tiles.list .panel-card{grid-template-columns:minmax(0,1fr) auto}
+ .site-page .panel-tiles.list .loc,.site-page .panel-tiles.list .progress{display:none}
+ .site-page .panel-tiles.list .row{grid-column:1/-1}
+}
+@media (max-width:380px){.panels-bar .view-switch button span,.site-actions>button:not(.add-panel) .lbl{display:none}}
