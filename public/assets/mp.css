@@ -1258,7 +1258,9 @@ header.topbar{padding-top:env(safe-area-inset-top,0px)}
 .si-text .badge.shared{justify-self:start;margin:2px 0 0}
 .si-edit{border:0;border-left:1px solid var(--line);border-radius:0;background:transparent;width:56px;min-height:44px;padding-left:8px}
 .si-edit:hover{background:transparent;color:var(--green)}
-.site-actions{display:flex;gap:12px;align-items:stretch;margin-bottom:20px}
+.site-actions{display:flex;gap:12px;align-items:stretch;margin-bottom:20px;container-type:inline-size}
+.site-actions .add-panel{white-space:nowrap;min-width:0}
+.site-actions .share-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .site-actions>button,.site-actions .site-more>button{min-height:50px;border-radius:12px}
 .site-actions .add-panel{flex:1;font-size:16.5px;font-weight:600}
 .site-actions>button:not(.add-panel){padding:0 18px;font-weight:600}
@@ -1306,10 +1308,11 @@ header.topbar{padding-top:env(safe-area-inset-top,0px)}
  .panels-bar .view-switch button{padding:8px 11px}
  .site-page .panel-tiles{grid-template-columns:1fr}
  .site-page .pc-head{gap:10px}
- .site-page .pc-head h2{font-size:18px}
- .pc-kind{font-size:14px}
+ .site-page .pc-head h2{font-size:17px}
+ .pc-kind{font-size:13.5px;white-space:normal;text-align:right;flex:0 1 auto;max-width:34%}
  .site-page .panel-tiles.list .panel-card{grid-template-columns:minmax(0,1fr) auto}
  .site-page .panel-tiles.list .loc,.site-page .panel-tiles.list .progress{display:none}
  .site-page .panel-tiles.list .row{grid-column:1/-1}
 }
-@media (max-width:380px){.panels-bar .view-switch button span,.site-actions>button:not(.add-panel) .lbl{display:none}}
+@media (max-width:380px){.panels-bar .view-switch button span{display:none}}
+@container (max-width:400px){.site-actions .share-btn .lbl{display:none}.site-actions .share-btn{width:54px;padding:0}.site-actions .add-panel{font-size:15.5px;padding:0 10px}}

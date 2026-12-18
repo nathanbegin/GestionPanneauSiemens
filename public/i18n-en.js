@@ -2139,4 +2139,5 @@ export default [
  ["{} identifié · {} à confirmer", "{} identified · {} to confirm"],
  ["{} panneau", "{} panel"],
  ["Plus d’actions", "More actions"],
+ ["Partager ce site", "Share this site"],
 ];

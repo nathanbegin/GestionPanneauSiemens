@@ -379,7 +379,7 @@ async function siteView(id){
   h('div',{class:'card site-info'},
    h('div',{class:'si-text'},h('div',{class:'si-addr',text:siteAddress(site)||'Adresse à préciser'}),h('div',{class:'si-sub',text:[site.client?'Client : '+site.client:'',plural(panels.length,'panneau','panneaux')].filter(Boolean).join(' · ')}),site.shared&&h('span',{class:'badge shared',text:`👥 Partagé par ${site.shared.by} · ${site.shared.role==='edit'?'modification':'lecture seule'}`})),
    canEdit&&h('button',{type:'button',class:'icon-btn si-edit','aria-label':'Modifier le site',title:'Modifier le site','data-no-icon':'',onclick:edit},icon('pencil',22))),
-  h('div',{class:'site-actions'},h('button',{type:'button',class:'primary needs-net add-panel',onclick:addPanel},'+ Ajouter un panneau'),site.shared?null:h('button',{type:'button',class:'needs-net',onclick:()=>shareDialog({siteId:site.id,title:site.name})},'👥 Partager'),moreMenu),
+  h('div',{class:'site-actions'},h('button',{type:'button',class:'primary needs-net add-panel',onclick:addPanel},'+ Ajouter un panneau'),site.shared?null:h('button',{type:'button',class:'needs-net share-btn','data-no-icon':'','aria-label':'Partager',title:'Partager ce site',onclick:()=>shareDialog({siteId:site.id,title:site.name})},icon('users',18),h('span',{class:'lbl',text:'Partager'})),moreMenu),
   h('div',{class:'split'},
    h('section',{'aria-label':'Panneaux'},
     panels.length?(()=>{const g=h('div',{class:'cards panel-tiles'},...panelCards);const bm=bm0?batchManage({grid:g,cardSel:'.panel-card',items:panels,noun:'panneau',url:'/api/panels?id=',after:route,compact:true}):null;
