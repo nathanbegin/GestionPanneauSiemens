@@ -1207,13 +1207,13 @@ header.topbar{padding-top:env(safe-area-inset-top,0px)}
 .sites-page .site-tiles .site-card{display:grid;grid-template-columns:minmax(64px,40%) minmax(0,1fr) auto;align-items:center;gap:0;padding:18px 16px 18px 22px;border-radius:14px}
 .sites-page .site-tiles .site-card:hover{transform:none}
 .st-id{min-width:0;padding-right:18px}
-.sites-page .st-id h2{font-size:21px;font-weight:700;margin:0;overflow-wrap:break-word;hyphens:auto}
+.sites-page .st-id h2{font-size:21px;font-weight:700;margin:0;overflow-wrap:break-word;hyphens:manual}
 .sites-page .st-id .addr{font-size:15px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .st-meta{min-width:0;border-left:1px solid var(--line);padding:4px 10px 4px 22px;display:grid;gap:8px;align-self:stretch;align-content:center}
 .st-meta .chips{display:flex;flex-wrap:wrap;gap:6px}
-.st-meta .chips .badge{font-size:14px;padding:5px 12px}
+.st-meta .chips .badge{font-size:14px;padding:5px 12px;max-width:100%;white-space:normal;line-height:1.25}
 .st-meta .chips .badge.shared{margin:0}
-.st-date{color:var(--muted);font-size:15.5px}
+.st-date{color:var(--muted);font-size:15.5px;white-space:nowrap}
 .st-go{color:var(--muted);display:flex;align-items:center}
 /* Liste : une ligne par site, plus serrée */
 .sites-page .site-tiles.list{grid-template-columns:1fr;gap:8px}
@@ -1238,9 +1238,14 @@ header.topbar{padding-top:env(safe-area-inset-top,0px)}
  .sites-page .page-head h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
  .sites-page .page-head .sub{margin-top:0}
  .sites-tools .view-switch button{padding:8px 11px}
- .sites-page .site-tiles .site-card{padding:16px 12px 16px 18px}
- .sites-page .st-id h2{font-size:20px}
- .st-meta{padding-left:16px}
+ .sites-page .site-tiles .site-card{grid-template-columns:minmax(0,1fr) fit-content(52%) 22px;padding:14px 10px 14px 16px}
+ .sites-page .st-id{padding-right:12px}
+ .sites-page .st-id h2{font-size:18px;line-height:1.2}
+ .sites-page .st-id .addr{font-size:14px}
+ .sites-page .st-id .addr.client{white-space:normal;overflow-wrap:break-word}
+ .st-meta{padding:2px 8px 2px 12px;gap:6px}
+ .st-meta .chips .badge{font-size:12.5px;padding:4px 9px}
+ .st-date{font-size:13.5px}
  .sites-page .site-tiles.list .st-meta .chips{display:none}
 }
 @media (max-width:380px){.sites-tools .view-switch button span{display:none}}
@@ -1271,7 +1276,7 @@ header.topbar{padding-top:env(safe-area-inset-top,0px)}
 .site-page .panel-tiles .panel-card:hover{transform:none}
 .pc-head{display:flex;align-items:center;gap:12px;min-width:0}
 .pc-head .badge.tag{flex:none;font-size:14px;padding:5px 12px;min-width:46px;justify-content:center}
-.site-page .pc-head h2{font-size:20px;font-weight:700;margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.site-page .pc-head h2{font-size:20px;font-weight:700;margin:0;flex:1;min-width:0;overflow-wrap:break-word;line-height:1.2}
 .pc-kind{color:var(--muted);font-size:15px;white-space:nowrap}
 .site-page .panel-card .loc{font-size:15px}
 .site-page .panel-card .progress{height:9px}
@@ -1300,6 +1305,9 @@ header.topbar{padding-top:env(safe-area-inset-top,0px)}
  .site-more>.icon-btn{width:54px}
  .panels-bar .view-switch button{padding:8px 11px}
  .site-page .panel-tiles{grid-template-columns:1fr}
+ .site-page .pc-head{gap:10px}
+ .site-page .pc-head h2{font-size:18px}
+ .pc-kind{font-size:14px}
  .site-page .panel-tiles.list .panel-card{grid-template-columns:minmax(0,1fr) auto}
  .site-page .panel-tiles.list .loc,.site-page .panel-tiles.list .progress{display:none}
  .site-page .panel-tiles.list .row{grid-column:1/-1}
