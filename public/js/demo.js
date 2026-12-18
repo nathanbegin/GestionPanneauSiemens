@@ -13,12 +13,13 @@ export function createDemoApi(){
  return async function demoApi(path,{method='GET',body}={}){
   const u=new URL(path,'http://demo.local'),p=u.pathname,q=u.searchParams;
   if(p==='/api/auth')return {user:DEMO_USER,features:{}};
-  if(p==='/api/billing')return {plan:PLAN,live:true,subscription:null,limit:null,used:1,activePanels:1,sites:1,credits:0,canCreatePanel:true,canCreateSite:true,seats:1,teamSize:1,creditPacks:[],promo:false};
+  if(p==='/api/billing')return {plan:{...PLAN,name:'Accès complet'},live:true,subscription:null,limit:500,used:7,credits:5,activePanels:7,sites:4,canCreatePanel:true,canCreateSite:true,seats:1,teamSize:1,creditPacks:[],promo:false};
   if(p==='/api/sites'&&q.get('action')==='handoff-inbox')return {items:[]};
   if(p==='/api/sites'&&q.get('action')==='trash')return {items:[]};
   if(p==='/api/sites'&&q.get('search')!==null)return {results:[]};
-  if(p==='/api/sites'&&!q.get('id'))return {sites:[{...siteOut(),panelCount:1,panels:[summary()]}]};
-  if(p==='/api/sites'&&q.get('id'))return {site:siteOut(),panels:[summary()],access:'owner'};
+  if(p==='/api/sites'&&!q.get('id')){const d=n=>new Date(Date.UTC(2026,10,n,15)).toISOString();const mk=(id,name,n,panels,extra={})=>({...siteOut(),id,name,street:'',city:'',province:'QC',postalCode:'',client:'',updatedAt:d(n),panelCount:panels.length,panels,...extra});const pp=(id,tag,name,progress)=>({id,tag,name,progress});
+   return {sites:[{...siteOut(),panelCount:1,panels:[summary()]},mk('s1','L2c',17,[pp('a','','Sous-panneau',60),pp('b','P-1','Principal',100)]),mk('s2','B4d',12,[pp('c','P-1','Principal',100),pp('e','P-2','Garage',100)]),mk('s3','R7e',9,[pp('f','P-1','Principal',100)],{client:'Jean Tremblay',city:'Mirabel'}),mk('s4','M5a',3,[])]};}
+  if(p==='/api/sites'&&q.get('id')){const st=(i,c)=>({...summary().stats,identified:i,toConfirm:c,progress:Math.round(i/(i+c||1)*100)});return {site:{...siteOut(),client:'Nathan Bégin'},panels:[summary(),{...summary(),id:'x1',tag:'',name:'Test',kind:'Sous-panneau',location:'',positions:24,details:{mainAmps:60,fedFrom:panel.id,fedFromCircuit:'1'},stats:st(0,22)},{...summary(),id:'x2',tag:'P-2',name:'test',kind:'Sous-panneau',location:'',positions:20,details:{building:'Abri jardin'},stats:st(1,18)}],access:'owner'};}
   if(p==='/api/panels'&&q.get('id')){
    if(method==='GET'&&q.get('action')==='history')return {versions:[]};
    if(method==='GET')return {panel,site:siteOut(),siblings:[{id:panel.id,name:panel.name,tag:panel.tag,kind:panel.kind,fedFrom:'',fedFromCircuit:''}],children:[],access:'owner',sharedBy:null};
