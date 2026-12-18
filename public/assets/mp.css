@@ -1316,3 +1316,6 @@ header.topbar{padding-top:env(safe-area-inset-top,0px)}
 }
 @media (max-width:380px){.panels-bar .view-switch button span{display:none}}
 @container (max-width:400px){.site-actions .share-btn .lbl{display:none}.site-actions .share-btn{width:54px;padding:0}.site-actions .add-panel{font-size:15.5px;padding:0 10px}}
+
+/* ESSAI SEULEMENT : simule un téléphone de 390 px */
+body{width:390px;max-width:390px;overflow-x:hidden}
