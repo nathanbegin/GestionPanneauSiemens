@@ -328,3 +328,74 @@ export async function estimateCosts({input,lang='fr',settings={}},{fetchImpl=fet
   return {...r,live:false,input:clean};
  }
 }
+
+
+// ---------- Réalité augmentée : repérage des disjoncteurs sur une photo de la caméra ----------
+// Le modèle donne la position (numéro) et le centre de chaque disjoncteur visible, en coordonnées 0–1000 de l'image.
+// Le navigateur en tire la perspective (homographie) qui pose la grille enregistrée du panneau sur l'image.
+const PT={type:'object',additionalProperties:false,required:['x','y'],properties:{x:{type:'number',description:'0 = bord gauche, 1000 = bord droit de l’image.'},y:{type:'number',description:'0 = haut, 1000 = bas de l’image.'}}};
+export const LOCATE_SCHEMA={type:'object',additionalProperties:false,required:['is_panel','zone','breakers','confidence','warnings'],
+ properties:{
+  is_panel:{type:'boolean',description:'Vrai si la photo montre les disjoncteurs d’un panneau électrique.'},
+  zone:{type:'object',additionalProperties:false,required:['found','top_left','top_right','bottom_right','bottom_left','top_position','bottom_position'],
+   description:'Rectangle (déformé par la perspective) qui entoure les rangées de disjoncteurs VISIBLES, des deux colonnes, bords extérieurs compris.',
+   properties:{found:{type:'boolean'},top_left:PT,top_right:PT,bottom_right:PT,bottom_left:PT,
+    top_position:{type:['integer','null'],description:'Numéro impair (colonne gauche) de la rangée du haut de la zone.'},
+    bottom_position:{type:['integer','null'],description:'Numéro impair (colonne gauche) de la rangée du bas de la zone.'}}},
+  breakers:{type:'array',items:{type:'object',additionalProperties:false,required:['position','half','poles','spans_next','x','y','confidence'],
+   properties:{
+    position:{type:'integer',description:'Première position occupée (impairs à gauche 1,3,5… de haut en bas ; pairs à droite).'},
+    half:{type:'string',enum:['','A','B'],description:'Demi-disjoncteur d’un jumelé : A en haut, B en bas. Vide sinon.'},
+    poles:{type:'integer',enum:[1,2,3]},
+    spans_next:{type:'boolean',description:'Vrai si le disjoncteur occupe aussi le demi-emplacement suivant (ex. 5B et 7A).'},
+    x:{type:'number',description:'Centre du disjoncteur (sa manette), 0–1000 de gauche à droite.'},
+    y:{type:'number',description:'Centre du disjoncteur (sa manette), 0–1000 de haut en bas.'},
+    confidence:{type:'number'}}}},
+  confidence:{type:'number',description:'Confiance globale de 0 à 1.'},
+  warnings:{type:'array',items:{type:'string'},description:'Doutes, en français.'},
+ }};
+// Disposition enregistrée, envoyée par le navigateur : nettoyée et réduite au nécessaire.
+export function cleanLayout(input={}){
+ const positions=Number.isInteger(input.positions)&&input.positions>=2&&input.positions<=84?input.positions:null;
+ if(!positions)throw new HttpError(400,'Disposition du panneau invalide.');
+ const breakers=(Array.isArray(input.breakers)?input.breakers:[]).slice(0,170).map(b=>({
+  pos:String(b?.pos||'').slice(0,12),amps:Number.isInteger(b?.amps)?b.amps:null,format:['single','double','triple','tandem','pair'].includes(b?.format)?b.format:'single',
+  label:String(b?.label||'').replace(/\s+/g,' ').slice(0,40),vacant:b?.vacant===true})).filter(b=>b.pos);
+ return {positions,brand:String(input.brand||'').slice(0,60),model:String(input.model||'').slice(0,80),breakers};
+}
+export function locatePrompt(layout){
+ return [
+  'Tu aides un électricien au Québec à superposer, en réalité augmentée, la grille enregistrée d’un panneau électrique sur une photo prise avec son téléphone.',
+  'Repère les disjoncteurs VISIBLES sur la photo et donne pour chacun sa position (numéro) et le centre de sa manette, en coordonnées normalisées : x de 0 (bord gauche) à 1000 (bord droit), y de 0 (haut) à 1000 (bas) de l’image telle que reçue.',
+  'Numérotation : positions impaires dans la colonne de gauche (1, 3, 5… de haut en bas), paires à droite (2, 4, 6…), sauf si d’autres numéros sont imprimés sur le panneau (ils ont alors priorité). Un bipolaire occupe n et n+2 : donne sa première position et poles 2 ; son centre est entre les deux manettes. Un jumelé : deux entrées, half A (haut) et B (bas).',
+  'Sers-toi de la disposition enregistrée ci-dessous (formats, calibres, espaces vides) pour savoir quelle rangée correspond à quelle position : compte les rangées depuis le haut de la zone des disjoncteurs et vérifie avec les bipolaires, les calibres lisibles et les obturateurs. Si une partie du panneau est hors de la photo ou cachée (main, porte, reflet), ne donne que ce que tu vois.',
+  'Donne aussi la zone : les 4 coins de la zone des rangées visibles (les deux colonnes ensemble, bords extérieurs), et le numéro impair de sa rangée du haut et de sa rangée du bas.',
+  'Sois précis sur les coordonnées : elles servent à aligner la grille au pixel près. Ne devine pas : omets un disjoncteur incertain et explique tes doutes dans warnings. is_panel à false si ce n’est pas un panneau.',
+  'Disposition enregistrée (JSON) : '+JSON.stringify(layout),
+ ].join('\n');
+}
+/** Photo de la caméra (data URL JPEG) + disposition enregistrée → {scan, model, usage}. */
+export async function locateBreakers({image,layout,settings={}},{fetchImpl=fetch,timeoutMs=50000}={}){
+ if(!aiConfigured())throw new HttpError(503,'L’analyse par IA n’est pas configurée sur ce serveur (OPENAI_API_KEY manquante).');
+ const clean=cleanLayout(layout);
+ const parts=toInputParts([{name:'camera.jpg',data:image}],imageDetail(settings));
+ if(parts[0]?.type!=='input_image')throw new HttpError(415,'Envoyez une image de la caméra.');
+ const out=await runModel({content:[{type:'input_text',text:locatePrompt(clean)},...parts],schema:LOCATE_SCHEMA,schemaName:'reperage_disjoncteurs',settings,fetchImpl,timeoutMs});
+ out.scan=cleanLocate(out.scan,clean.positions);
+ return out;
+}
+const coord=v=>Math.max(0,Math.min(1000,Number(v)||0));
+const cpt=p=>({x:coord(p?.x),y:coord(p?.y)});
+export function cleanLocate(s={},positions=84){
+ const z=s.zone||{};
+ const okPos=v=>Number.isInteger(v)&&v>=1&&v<=positions?v:null;
+ return {
+  is_panel:s.is_panel!==false,
+  zone:{found:z.found===true,top_left:cpt(z.top_left),top_right:cpt(z.top_right),bottom_right:cpt(z.bottom_right),bottom_left:cpt(z.bottom_left),top_position:okPos(z.top_position),bottom_position:okPos(z.bottom_position)},
+  breakers:(Array.isArray(s.breakers)?s.breakers:[]).slice(0,170).filter(b=>Number.isInteger(b?.position)&&b.position>=1&&b.position<=positions).map(b=>({
+   position:b.position,half:b.half==='A'||b.half==='B'?b.half:'',poles:[1,2,3].includes(b.poles)?b.poles:1,spans_next:b.spans_next===true,
+   x:coord(b.x),y:coord(b.y),confidence:Math.max(0,Math.min(1,Number(b.confidence)||0))})),
+  confidence:Math.max(0,Math.min(1,Number(s.confidence)||0)),
+  warnings:(Array.isArray(s.warnings)?s.warnings:[]).slice(0,8).map(w=>String(w).slice(0,200)),
+ };
+}

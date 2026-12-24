@@ -8,7 +8,7 @@ import {adminEmails} from './_lib/auth.js';
 import {siteOut,panelOut} from './_lib/serialize.js';
 import {blank,validate,normalize,resize,highestPosition,cleanPanelMeta,MIN_POSITIONS,MAX_POSITIONS} from '../public/model.js';
 import {siteAccess,panelAccess,need} from './_lib/shares.js';
-import {scanPanel,scanNameplate,explainLayout,estimateCosts,aiAllowance,aiConfigured,aiModel,loadAiSettings,LITE_MAX_FILES} from './_lib/ai.js';
+import {scanPanel,scanNameplate,explainLayout,estimateCosts,locateBreakers,aiAllowance,aiConfigured,aiModel,loadAiSettings,LITE_MAX_FILES} from './_lib/ai.js';
 import {scanToPanel} from '../public/aiscan.js';
 import {makeCalcRecord} from './_lib/calcrecord.js';
 import {trashPanel} from './_lib/trash.js';
@@ -53,7 +53,7 @@ export default route(['GET','POST','PUT','DELETE'],async(req,res)=>{
   return res.status(200).json(library());
  }
  // Ajout de panneau assisté par IA : statut (GET) et analyse de photos / fichiers (POST).
- if(req.query?.action==='scan'||req.query?.action==='nameplate'||req.query?.action==='explain-layout'||req.query?.action==='estimate-costs'){
+ if(req.query?.action==='scan'||req.query?.action==='nameplate'||req.query?.action==='explain-layout'||req.query?.action==='estimate-costs'||req.query?.action==='ar-locate'){
   const isPlate=req.query.action==='nameplate',isExplain=req.query.action==='explain-layout',isEstimate=req.query.action==='estimate-costs';
   const isAdmin=adminEmails().includes(user.email);
   const e=await entitlement(sql,user.id);
@@ -85,6 +85,14 @@ export default route(['GET','POST','PUT','DELETE'],async(req,res)=>{
    catch(x){await sql`INSERT INTO app_ai_scans(user_id,model,ok) VALUES(${user.id},${aiModel(settings)},false)`;throw x;}
    await sql`INSERT INTO app_ai_scans(user_id,model,input_tokens,output_tokens) VALUES(${user.id},${ex.model},${ex.usage.input},${ex.usage.output})`;
    return res.status(200).json({explanation:ex.scan,model:ex.model,used:used+1,monthly:allow.monthly});
+  }
+  if(req.query.action==='ar-locate'){
+   // Réalité augmentée : repérage des disjoncteurs sur une photo de la caméra. Compte dans le quota d'analyses.
+   let loc;
+   try{loc=await locateBreakers({image:data.image,layout:data.layout,settings});}
+   catch(x){if(x.status!==400&&x.status!==415)await sql`INSERT INTO app_ai_scans(user_id,model,ok) VALUES(${user.id},${aiModel(settings)},false)`;throw x;}
+   await sql`INSERT INTO app_ai_scans(user_id,model,input_tokens,output_tokens) VALUES(${user.id},${loc.model},${loc.usage.input},${loc.usage.output})`;
+   return res.status(200).json({locate:loc.scan,model:loc.model,used:used+1,monthly:allow.monthly});
   }
   if(isPlate){
    // Plaque signalétique d'un appareil : puissance requise. Compte dans le quota d'analyses.

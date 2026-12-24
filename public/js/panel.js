@@ -189,6 +189,7 @@ state.rzoom=pref('mp_panel_zoom')==='circuits'?'circuits':'full';state.rmult=[1,
    data.access!=='view'&&stageOf()==='conception'&&item('✨ Optimiser la disposition…',()=>optimizeDialog({panel,site,metaWith})),
    qr&&item('▦ Code QR',qrDialog),
    data.access!=='view'&&stageOf()==='releve'&&item('✏️ Planifier un agrandissement (copie)',conceptionCopy),
+   item('📷 Réalité augmentée (caméra)',openCamera),
    item('📄 Aide-mémoire PDF',()=>doc({kind:'door'})),
    data.access!=='view'&&item('🕘 Historique',()=>historyDialog({panel,persist,onDone:()=>{renderHead();renderBody();}})),
    item('🖨 Rapports et étiquettes',()=>go('docs')));
@@ -196,6 +197,12 @@ state.rzoom=pref('mp_panel_zoom')==='circuits'?'circuits':'full';state.rmult=[1,
   btn.onclick=e=>{e.stopPropagation();const open=menu.classList.toggle('open');btn.setAttribute('aria-expanded',String(open));};
   return h('div',{class:'user-menu more-menu'},btn,menu);
  }
+ // Réalité augmentée : grille du panneau posée sur l'image de la caméra (module chargé à la demande).
+ function openCamera(){
+  document.querySelectorAll('.more-menu .menu.open').forEach(m=>m.classList.remove('open'));
+  import('./ar.js').then(m=>m.openAr({panel,onOpenCircuit:id=>openCircuit(id)})).catch(e=>toast(e.message||'Le mode caméra n’a pas pu s’ouvrir.'));
+ }
+ const arEntry=()=>h('button',{type:'button',class:'ghost sm ar-entry',onclick:openCamera},'📷 Voir à la caméra (réalité augmentée)');
  function renderHead(){
   const s=stats(panel.circuits),det=panel.details||{};
   ctx.remember?.({id:panel.id,name:panel.name,tag:panel.tag,site:site.name,siteId:site.id,toConfirm:s.toConfirm});
@@ -342,7 +349,8 @@ state.rzoom=pref('mp_panel_zoom')==='circuits'?'circuits':'full';state.rmult=[1,
   return h('section',{class:'panel-area real'+(onMove?' moving':''),'aria-label':'Vue réaliste du panneau'},
    h('div',{class:'panel-caption'},viewSwitch(),zoomControls(),moveToggle),
    h('div',{class:'real-wrap'},sized(panelReal({panel,crop:state.rzoom==='circuits',activeId:state.activeId,labels:false,match:filtering?filtered():null,selected:state.select,onCircuit:openCircuit,onMove}))),
-   h('p',{class:'panel-tip',text:onMove?'Mode déplacement : glissez un disjoncteur vers un espace libre, ou sur un disjoncteur de même format pour les échanger.':state.select?'Touchez les disjoncteurs à inclure dans la sélection.':'Touchez un disjoncteur pour ouvrir sa fiche. DDFT : bouton TEST blanc et fil témoin ; anti-arc : bouton TEST bleu.'}));
+   h('p',{class:'panel-tip',text:onMove?'Mode déplacement : glissez un disjoncteur vers un espace libre, ou sur un disjoncteur de même format pour les échanger.':state.select?'Touchez les disjoncteurs à inclure dans la sélection.':'Touchez un disjoncteur pour ouvrir sa fiche. DDFT : bouton TEST blanc et fil témoin ; anti-arc : bouton TEST bleu.'}),
+   arEntry());
  }
  function cabinet(){
   if(state.tab==='panel'&&state.view==='reel')return realCabinet();
@@ -375,7 +383,8 @@ state.rzoom=pref('mp_panel_zoom')==='circuits'?'circuits':'full';state.rmult=[1,
     h('div',{class:'rail-labels'},h('span',{text:'IMPAIRS'}),h('span',{text:'PAIRS'})),
     grid,
     h('div',{class:'panel-foot'},h('span',{text:(det.voltage||'').toUpperCase()}),h('span',{text:panel.positions+' POSITIONS'}))),
-   h('p',{class:'panel-tip',text:state.select?'Touchez les disjoncteurs à inclure dans la sélection.':'Touchez un disjoncteur pour ouvrir sa fiche.'}));
+   h('p',{class:'panel-tip',text:state.select?'Touchez les disjoncteurs à inclure dans la sélection.':'Touchez un disjoncteur pour ouvrir sa fiche.'}),
+   state.tab==='panel'&&arEntry());
  }
  const legend=()=>h('div',{class:'legend'},h('span',{},h('i',{style:{background:'#659972'}}),'Identifié'),h('span',{},h('i',{style:{background:'#c6a66f'}}),'À confirmer'),h('span',{},h('i',{style:{background:'#adb5a8'}}),'Libre'));
 

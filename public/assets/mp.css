@@ -1316,3 +1316,39 @@ header.topbar{padding-top:env(safe-area-inset-top,0px)}
 }
 @media (max-width:380px){.panels-bar .view-switch button span{display:none}}
 @container (max-width:400px){.site-actions .share-btn .lbl{display:none}.site-actions .share-btn{width:54px;padding:0}.site-actions .add-panel{font-size:15.5px;padding:0 10px}}
+
+/* ---------- 2.75.0 : réalité augmentée (caméra + grille des disjoncteurs) ---------- */
+body.ar-open{overflow:hidden}
+.ar-view{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#0b0f12;color:#f3f5f6;padding:var(--safe-top) 0 var(--safe-bottom)}
+.ar-top{display:flex;align-items:center;gap:8px;padding:8px 10px 6px 14px;min-height:48px}
+.ar-title{display:flex;flex-direction:column;min-width:0;flex:1;line-height:1.25}
+.ar-title b{font-size:15px}
+.ar-title span{font-size:12px;color:#aeb8bf;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ar-view .ar-icon{min-height:40px;min-width:40px;padding:6px;border-radius:10px;background:#1f262c;border:1px solid #33404a;color:#fff;font-size:16px}
+.ar-view .ar-icon[aria-pressed="true"]{background:#ffc400;color:#1d1a10;border-color:#ffc400}
+.ar-view .ar-icon.sm{min-height:32px;min-width:32px;font-size:13px;padding:4px}
+.ar-stage{position:relative;flex:1;min-height:0;background:#000;overflow:hidden}
+.ar-video,.ar-canvas{position:absolute;inset:0;width:100%;height:100%}
+.ar-video{object-fit:contain}
+.ar-canvas{touch-action:none;cursor:crosshair}
+.ar-bottom{padding:8px 12px 10px;display:flex;flex-direction:column;gap:8px;max-height:48vh;overflow:auto}
+.ar-msg{margin:0;font-size:13.5px;line-height:1.4;color:#d6dde1;overflow-wrap:anywhere}
+.ar-view.busy .ar-msg::before{content:"";display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:-1px;border:2px solid #ffc400;border-right-color:transparent;border-radius:50%;animation:arSpin .8s linear infinite}
+@keyframes arSpin{to{transform:rotate(360deg)}}
+.ar-actions{display:flex;flex-wrap:wrap;gap:8px}
+.ar-actions button{flex:1 1 auto;min-width:0;white-space:normal;text-align:center;font-size:14px;padding:9px 12px;background:#1f262c;color:#fff;border-color:#33404a}
+.ar-actions button.primary{background:#ffc400;border-color:#ffc400;color:#1d1a10;font-weight:700}
+.ar-actions button.ghost{background:transparent}
+.ar-card{background:#161b20;border:1px solid #2b353d;border-radius:12px;padding:10px 12px}
+.ar-card[hidden]{display:none}
+.ar-card-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ar-card-kind{font-weight:700;font-size:15px}
+.ar-pos{background:#ffc400;color:#1d1a10;font-weight:800;border-radius:6px;padding:1px 8px;font-size:14px}
+.ar-amps{margin-left:auto;font-weight:700;white-space:nowrap}
+.ar-label{margin:6px 0 2px;font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.ar-meta{margin:2px 0;font-size:13px;color:#aeb8bf;overflow-wrap:anywhere}
+.ar-meta.warn{color:#ffcf5c}
+.ar-card-actions{display:flex;justify-content:flex-end;margin-top:8px}
+.ar-card-actions button.primary{background:#ffc400;border-color:#ffc400;color:#1d1a10;font-weight:700;min-height:36px}
+.ar-entry{margin-top:6px}
+@media (min-width:900px){.ar-bottom{max-width:720px;width:100%;margin:0 auto}}
