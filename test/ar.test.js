@@ -120,3 +120,14 @@ test('repérage IA : nettoyage et appel du modèle',async()=>{
  await assert.rejects(locateBreakers({image:'data:application/pdf;base64,AAAA',layout:{positions:20}},{fetchImpl}));
  delete process.env.OPENAI_API_KEY;
 });
+test('repérage IA : réflexion réduite, retirée si le modèle la refuse',async()=>{
+ process.env.OPENAI_API_KEY='test';
+ const bodies=[];
+ const ok={output_text:JSON.stringify({is_panel:true,zone:{found:false},breakers:[],confidence:.5,warnings:[]}),usage:{input_tokens:1,output_tokens:1}};
+ const fetchImpl=async(url,o)=>{const b=JSON.parse(o.body);bodies.push(b);
+  if(b.reasoning)return {ok:false,status:400,json:async()=>({error:{param:'reasoning.effort',message:'Unsupported parameter'}})};
+  return {ok:true,status:200,json:async()=>ok};};
+ await locateBreakers({image:'data:image/jpeg;base64,/9j/AAAA',layout:{positions:20,breakers:[]}},{fetchImpl});
+ assert.equal(bodies.length,2);assert.deepEqual(bodies[0].reasoning,{effort:'low'});assert.equal(bodies[1].reasoning,undefined);assert.equal(bodies[1].model,bodies[0].model);
+ delete process.env.OPENAI_API_KEY;
+});

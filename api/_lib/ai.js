@@ -170,20 +170,28 @@ export async function scanPanel({files,hint={},settings={},lite=false},{fetchImp
 }
 
 // Appel du modèle avec repli automatique sur les modèles suivants (modèle inexistant ou non autorisé).
-async function runModel({content,schema,schemaName,settings={},fetchImpl=fetch,timeoutMs=55000,tools=null}){
+// reasoning : effort de réflexion demandé au modèle (ex. {effort:'low'}) ; retiré automatiquement si le modèle le refuse.
+async function runModel({content,schema,schemaName,settings={},fetchImpl=fetch,timeoutMs=55000,tools=null,reasoning=null}){
  const order=modelOrder(settings);
  const denied=[];
  const started=Date.now();
  for(const model of order){
-  let res;
-  try{
-   res=await fetchImpl('https://api.openai.com/v1/responses',{method:'POST',
-    headers:{'Content-Type':'application/json',Authorization:'Bearer '+process.env.OPENAI_API_KEY},
-    body:JSON.stringify({model,input:[{role:'user',content}],store:false,...(tools?{tools}:{}),
-     text:{format:{type:'json_schema',name:schemaName,strict:true,schema}}}),
-    signal:AbortSignal.timeout(Math.max(5000,timeoutMs-(Date.now()-started)))});
-  }catch(e){throw new HttpError(504,e?.name==='TimeoutError'?'L’analyse a pris trop de temps. Réessayez avec moins de photos ou des photos plus nettes.':'Service d’IA injoignable. Réessayez dans un instant.');}
-  const data=await res.json().catch(()=>({}));
+  let res,data,withReasoning=!!reasoning;
+  for(;;){
+   try{
+    res=await fetchImpl('https://api.openai.com/v1/responses',{method:'POST',
+     headers:{'Content-Type':'application/json',Authorization:'Bearer '+process.env.OPENAI_API_KEY},
+     body:JSON.stringify({model,input:[{role:'user',content}],store:false,...(tools?{tools}:{}),...(withReasoning?{reasoning}:{}),
+      text:{format:{type:'json_schema',name:schemaName,strict:true,schema}}}),
+     signal:AbortSignal.timeout(Math.max(5000,timeoutMs-(Date.now()-started)))});
+   }catch(e){throw new HttpError(504,e?.name==='TimeoutError'?'L’analyse a pris trop de temps. Réessayez avec moins de photos ou des photos plus nettes.':'Service d’IA injoignable. Réessayez dans un instant.');}
+   data=await res.json().catch(()=>({}));
+   // Modèle qui n'accepte pas le réglage de réflexion : même modèle, sans ce réglage.
+   if(!res.ok&&withReasoning&&res.status===400&&/reasoning|effort/i.test(String(data?.error?.param||'')+' '+String(data?.error?.message||''))){
+    console.log('openai',model,'sans réglage de réflexion :',String(data?.error?.message||'').slice(0,120));withReasoning=false;continue;
+   }
+   break;
+  }
   if(!res.ok){
    console.error('openai',model,res.status,data?.error?.code,data?.error?.message);
    // Modèle inexistant ou non autorisé pour ce projet OpenAI : on essaie le suivant.
@@ -193,7 +201,7 @@ async function runModel({content,schema,schemaName,settings={},fetchImpl=fetch,t
    throw new HttpError(502,'Le service d’IA n’a pas pu analyser ces fichiers.');
   }
   deniedAt.delete(model);
-  console.log('openai ok',model,denied.length?'(repli après : '+denied.join(', ')+')':'');
+  console.log('openai ok',model,denied.length?'(repli après : '+denied.join(', ')+')':'',`${Date.now()-started} ms`,`sortie ${data.usage?.output_tokens??'?'} jetons`);
   if(data.status==='incomplete')throw new HttpError(502,'Analyse incomplète : essayez avec moins de photos.');
   let scan;try{scan=JSON.parse(outputText(data));}catch(e){if(e instanceof HttpError)throw e;throw new HttpError(502,'Réponse de l’IA illisible.');}
   return {scan,model,denied,usage:{input:data.usage?.input_tokens||0,output:data.usage?.output_tokens||0}};
@@ -366,7 +374,7 @@ export function cleanLayout(input={}){
 export function locatePrompt(layout){
  return [
   'Tu aides un électricien au Québec à superposer, en réalité augmentée, la grille enregistrée d’un panneau électrique sur une photo prise avec son téléphone.',
-  'Repère les disjoncteurs VISIBLES sur la photo et donne pour chacun sa position (numéro) et le centre de sa manette, en coordonnées normalisées : x de 0 (bord gauche) à 1000 (bord droit), y de 0 (haut) à 1000 (bas) de l’image telle que reçue.',
+  'Réponds vite : il suffit de 8 à 14 disjoncteurs VISIBLES bien répartis (le plus haut et le plus bas de chaque colonne, puis quelques-uns au milieu), choisis parmi les plus nets. Donne pour chacun sa position (numéro) et le centre de sa manette, en coordonnées normalisées : x de 0 (bord gauche) à 1000 (bord droit), y de 0 (haut) à 1000 (bas) de l’image telle que reçue.',
   'Numérotation : positions impaires dans la colonne de gauche (1, 3, 5… de haut en bas), paires à droite (2, 4, 6…), sauf si d’autres numéros sont imprimés sur le panneau (ils ont alors priorité). Un bipolaire occupe n et n+2 : donne sa première position et poles 2 ; son centre est entre les deux manettes. Un jumelé : deux entrées, half A (haut) et B (bas).',
   'Sers-toi de la disposition enregistrée ci-dessous (formats, calibres, espaces vides) pour savoir quelle rangée correspond à quelle position : compte les rangées depuis le haut de la zone des disjoncteurs et vérifie avec les bipolaires, les calibres lisibles et les obturateurs. Si une partie du panneau est hors de la photo ou cachée (main, porte, reflet), ne donne que ce que tu vois.',
   'Donne aussi la zone : les 4 coins de la zone des rangées visibles (les deux colonnes ensemble, bords extérieurs), et le numéro impair de sa rangée du haut et de sa rangée du bas.',
@@ -380,7 +388,7 @@ export async function locateBreakers({image,layout,settings={}},{fetchImpl=fetch
  const clean=cleanLayout(layout);
  const parts=toInputParts([{name:'camera.jpg',data:image}],imageDetail(settings));
  if(parts[0]?.type!=='input_image')throw new HttpError(415,'Envoyez une image de la caméra.');
- const out=await runModel({content:[{type:'input_text',text:locatePrompt(clean)},...parts],schema:LOCATE_SCHEMA,schemaName:'reperage_disjoncteurs',settings,fetchImpl,timeoutMs});
+ const out=await runModel({content:[{type:'input_text',text:locatePrompt(clean)},...parts],schema:LOCATE_SCHEMA,schemaName:'reperage_disjoncteurs',settings,fetchImpl,timeoutMs,reasoning:{effort:'low'}});
  out.scan=cleanLocate(out.scan,clean.positions);
  return out;
 }

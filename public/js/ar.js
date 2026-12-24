@@ -112,7 +112,7 @@ export function openAr({panel,onOpenCircuit}){
   const s=Math.min(cw/iw,ch/ih);
   return {cw,ch,s,ox:(cw-iw*s)/2,oy:(ch-ih*s)/2,iw,ih};
  }
- const showFrozen=()=>['ai','manual','review','frozen'].includes(S.mode);
+ const showFrozen=()=>['manual','review','frozen'].includes(S.mode);
  function draw(){
   const v=view();if(!v)return;
   const D=[v.s,0,v.ox,0,v.s,v.oy,0,0,1];
@@ -124,7 +124,6 @@ export function openAr({panel,onOpenCircuit}){
   else if(S.mode==='live')Hg=liveH();
   if(Hg)drawGrid(mul(D,Hg),S.mode==='live'&&S.lost?0.35:1);
   if(S.mode==='manual'||S.mode==='review')drawCorners(D);
-  if(S.mode==='ai'){ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(0,0,v.cw,v.ch);}
  }
  function quad(M,x0,y0,x1,y1){return [[x0,y0],[x1,y0],[x1,y1],[x0,y1]].map(([x,y])=>apply(M,x,y));}
  function path(q){ctx.beginPath();ctx.moveTo(q[0][0],q[0][1]);for(let i=1;i<4;i++)ctx.lineTo(q[i][0],q[i][1]);ctx.closePath();}
@@ -218,10 +217,18 @@ export function openAr({panel,onOpenCircuit}){
    if(!L.is_panel){cancelCal();msg.textContent=t('L’IA ne voit pas de panneau sur cette photo. Cadrez la zone des disjoncteurs, porte ouverte, puis réessayez.');return;}
    const H=fromLocate(L);
    if(!H){toManual(t('L’IA n’a pas trouvé assez de disjoncteurs pour poser la grille. Touchez les 4 coins de la zone des disjoncteurs.'));return;}
-   S.corners=gridCorners(P).map(([x,y])=>apply(H,x,y));S.Hcal=H;
-   setMode('review');
    const warn=(L.warnings||[]).slice(0,2).join(' ');
-   msg.textContent=t('Vérifiez la grille : elle doit tomber sur les disjoncteurs. Glissez un coin pour l’ajuster.')+(warn?' '+warn:'');
+   if(S.trackMode==='anchor'&&S.anchorOk&&!S.tracker.lost&&S.tracker.H){
+    // Le suivi a continué pendant l'analyse : la grille se pose directement sur l'image en direct.
+    S.tracker.rebase(mul(S.tracker.H,mul(scaleH(S.ts),H)),gridRegion);
+    Object.assign(S,{trackMode:'grid',lost:false,smooth:null,frozen:null,anchorFrom:null,prev:null});
+    setMode('live');
+    msg.textContent=t('Grille posée par l’IA. Si elle est décalée, touchez « Ajuster les coins ».')+(warn?' '+warn:'');
+   }else{
+    S.corners=gridCorners(P).map(([x,y])=>apply(H,x,y));S.Hcal=H;
+    setMode('review');
+    msg.textContent=t('Vérifiez la grille : elle doit tomber sur les disjoncteurs. Glissez un coin pour l’ajuster.')+(warn?' '+warn:'');
+   }
    if(r.monthly!=null&&r.used!=null)toast(t(`Analyse IA : ${r.used} / ${r.monthly} ce mois-ci.`));
   }catch(e){
    if(S.closed||S.busy!==job)return;
@@ -343,6 +350,8 @@ export function openAr({panel,onOpenCircuit}){
  function btn(label,fn,kind=''){return h('button',{type:'button',class:kind,onclick:fn},label);}
  function setMode(mode,{keep=false}={}){
   S.mode=mode;S.drag=-1;
+  clearInterval(S.timer);S.timer=0;
+  if(mode==='ai'){const t0=Date.now();S.timer=setInterval(()=>{if(S.mode==='ai')msg.textContent=t(`Analyse par l’IA… ${Math.round((Date.now()-t0)/1000)} s. Gardez la caméra pointée sur le panneau : la grille se posera d’elle-même.`);},1000);}
   root.dataset.mode=mode;
   if(mode!=='live'&&mode!=='frozen'){S.selected=null;showCard();}
   if(mode==='idle'&&!keep){S.frozen=null;}
@@ -353,17 +362,25 @@ export function openAr({panel,onOpenCircuit}){
    ai:[btn('Annuler',cancelCal)],
    manual:[btn('Recommencer',()=>toManual()),btn('Annuler',cancelCal,'ghost')],
    review:[btn('✓ C’est bon',confirmCal,'primary'),btn('Refaire à la main',()=>toManual()),btn('Annuler',cancelCal,'ghost')],
-   live:[btn('❄ Figer l’image',freezeLive),recal],
+   live:[btn('❄ Figer l’image',freezeLive),btn('✋ Ajuster les coins',adjustCorners),recal],
    frozen:[S.trackMode==='grid'&&btn('▶ Revenir au direct',()=>{S.frozen=null;setMode('live');}),recal],
   }[mode]||[];
   actions.replaceChildren(...list.filter(Boolean));
   const text={boot:'Ouverture de la caméra…',
    idle:'Cadrez la zone des disjoncteurs, porte ouverte, puis lancez le calage. L’IA reçoit une seule photo, seulement quand vous touchez « Caler automatiquement ».',
-   ai:'Analyse par l’IA… gardez la caméra pointée sur le panneau.',
+   ai:'Analyse par l’IA… gardez la caméra pointée sur le panneau : la grille se posera d’elle-même.',
    live:S.lost?'Suivi perdu : ramenez la caméra sur le panneau, ou recalez la grille.':'Touchez un disjoncteur pour voir sa fiche. Bougez lentement : la grille suit le panneau.',
    frozen:'Image figée. Touchez un disjoncteur pour voir sa fiche.'}[mode];
   if(text)msg.textContent=t(text);
   root.classList.toggle('busy',mode==='ai');
+ }
+ // Ajuster la grille posée : image figée maintenant, coins de la grille actuelle à glisser.
+ function adjustCorners(){
+  if(!liveHCurrent())return toast(t('La grille n’est pas encore posée.'));
+  S.prev=snapshot();capture();
+  const H=S.anchorFrom?mul(scaleH(1/S.ts),S.anchorFrom):liveHCurrent();
+  S.Hcal=H;S.corners=gridCorners(P).map(([x,y])=>apply(H,x,y));
+  setMode('review');
  }
  function freezeLive(){
   const H=liveHCurrent();if(!H)return toast(t('La grille n’est pas encore posée.'));
@@ -377,7 +394,7 @@ export function openAr({panel,onOpenCircuit}){
  const onHash=()=>close();
  addEventListener('keydown',onKey);addEventListener('hashchange',onHash);
  function close(){
-  if(S.closed)return;S.closed=true;S.busy=null;
+  if(S.closed)return;S.closed=true;S.busy=null;clearInterval(S.timer);
   cancelAnimationFrame(S.raf);stopStream();
   removeEventListener('keydown',onKey);removeEventListener('hashchange',onHash);
   root.remove();document.body.classList.remove('ar-open');

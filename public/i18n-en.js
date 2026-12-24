@@ -2175,7 +2175,6 @@ export default [
  ["Revenir au direct", "Back to live"],
  ["Ouverture de la caméra…", "Opening the camera…"],
  ["Cadrez la zone des disjoncteurs, porte ouverte, puis lancez le calage. L’IA reçoit une seule photo, seulement quand vous touchez « Caler automatiquement ».", "Frame the breaker area with the door open, then start the alignment. The AI receives a single photo, only when you tap “Align automatically”."],
- ["Analyse par l’IA… gardez la caméra pointée sur le panneau.", "AI analysis… keep the camera pointed at the panel."],
  ["Image figée. Touchez un disjoncteur pour voir sa fiche.", "Frozen image. Tap a breaker to see its card."],
  ["La grille n’est pas encore posée.", "The grid is not placed yet."],
  ["Réalité augmentée (caméra)", "Augmented reality (camera)"],
@@ -2185,4 +2184,8 @@ export default [
  ["Ce mode est inclus dans les forfaits payants.", "This mode is included in paid plans."],
  ["La réalité augmentée est incluse dans les forfaits payants.", "Augmented reality is included in paid plans."],
  ["Forfaits payants", "Paid plans"],
+ ["Analyse par l’IA… gardez la caméra pointée sur le panneau : la grille se posera d’elle-même.", "AI analysis… keep the camera pointed at the panel: the grid will place itself."],
+ ["Analyse par l’IA… {} s. Gardez la caméra pointée sur le panneau : la grille se posera d’elle-même.", "AI analysis… {} s. Keep the camera pointed at the panel: the grid will place itself."],
+ ["Grille posée par l’IA. Si elle est décalée, touchez « Ajuster les coins ».", "Grid placed by the AI. If it is off, tap “Adjust the corners”."],
+ ["Ajuster les coins", "Adjust the corners"],
 ];
