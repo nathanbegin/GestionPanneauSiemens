@@ -45,7 +45,7 @@ globalThis.fetch=async(url,opts)=>{
  return new Response(JSON.stringify({locate,model:'simulation',used:1,monthly:20}),{status:200,headers:{'Content-Type':'application/json'}});
 };
 const toggle=document.createElement('button');toggle.type='button';toggle.textContent=moving?'Arrêter le mouvement':'Reprendre le mouvement';
-Object.assign(toggle.style,{position:'fixed',left:'8px',bottom:'8px',zIndex:2000,fontSize:'12px',minHeight:'30px',padding:'4px 8px'});
+Object.assign(toggle.style,{position:'fixed',right:'64px',top:'12px',zIndex:2000,fontSize:'12px',minHeight:'30px',padding:'4px 8px'});
 toggle.onclick=()=>{moving=!moving;toggle.textContent=moving?'Arrêter le mouvement':'Reprendre le mouvement';};
 document.body.append(toggle);
 log.textContent='Mode RA ouvert. Fiche ouverte : (aucune)';
