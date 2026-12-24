@@ -2181,4 +2181,8 @@ export default [
  ["Réalité augmentée (caméra)", "Augmented reality (camera)"],
  ["Le mode caméra n’a pas pu s’ouvrir.", "The camera mode could not open."],
  ["Voir à la caméra (réalité augmentée)", "View with the camera (augmented reality)"],
+ ["Pointez la caméra du téléphone sur le panneau : la grille des disjoncteurs se pose sur l’image, suit vos mouvements, et chaque disjoncteur touché montre sa fiche.", "Point the phone camera at the panel: the breaker grid lands on the image, follows your movements, and each breaker you tap shows its card."],
+ ["Ce mode est inclus dans les forfaits payants.", "This mode is included in paid plans."],
+ ["La réalité augmentée est incluse dans les forfaits payants.", "Augmented reality is included in paid plans."],
+ ["Forfaits payants", "Paid plans"],
 ];

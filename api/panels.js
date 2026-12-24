@@ -87,6 +87,8 @@ export default route(['GET','POST','PUT','DELETE'],async(req,res)=>{
    return res.status(200).json({explanation:ex.scan,model:ex.model,used:used+1,monthly:allow.monthly});
   }
   if(req.query.action==='ar-locate'){
+   // Réalité augmentée : forfaits payants seulement (pas la fonction IA allégée du forfait gratuit).
+   if(!isAdmin&&!(e.live&&e.plan.id!=='gratuit'))throw new HttpError(402,'La réalité augmentée est incluse dans les forfaits payants.',{quota:true});
    // Réalité augmentée : repérage des disjoncteurs sur une photo de la caméra. Compte dans le quota d'analyses.
    let loc;
    try{loc=await locateBreakers({image:data.image,layout:data.layout,settings});}

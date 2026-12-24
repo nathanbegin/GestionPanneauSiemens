@@ -189,7 +189,7 @@ state.rzoom=pref('mp_panel_zoom')==='circuits'?'circuits':'full';state.rmult=[1,
    data.access!=='view'&&stageOf()==='conception'&&item('✨ Optimiser la disposition…',()=>optimizeDialog({panel,site,metaWith})),
    qr&&item('▦ Code QR',qrDialog),
    data.access!=='view'&&stageOf()==='releve'&&item('✏️ Planifier un agrandissement (copie)',conceptionCopy),
-   item('📷 Réalité augmentée (caméra)',openCamera),
+   item(arAllowed?'📷 Réalité augmentée (caméra)':'🔒 Réalité augmentée (caméra)',openCamera),
    item('📄 Aide-mémoire PDF',()=>doc({kind:'door'})),
    data.access!=='view'&&item('🕘 Historique',()=>historyDialog({panel,persist,onDone:()=>{renderHead();renderBody();}})),
    item('🖨 Rapports et étiquettes',()=>go('docs')));
@@ -198,11 +198,20 @@ state.rzoom=pref('mp_panel_zoom')==='circuits'?'circuits':'full';state.rmult=[1,
   return h('div',{class:'user-menu more-menu'},btn,menu);
  }
  // Réalité augmentée : grille du panneau posée sur l'image de la caméra (module chargé à la demande).
+ // Réservée aux forfaits payants (abonnement actif hors forfait gratuit, équipe comprise) et aux administrateurs.
+ const arAllowed=!!(ctx.user?.isAdmin||(ent?.live&&ent?.plan?.id&&ent.plan.id!=='gratuit'));
  function openCamera(){
   document.querySelectorAll('.more-menu .menu.open').forEach(m=>m.classList.remove('open'));
+  if(!arAllowed){
+   dialog({title:'Réalité augmentée',eyebrow:'Forfaits payants',body:[
+    h('p',{text:'Pointez la caméra du téléphone sur le panneau : la grille des disjoncteurs se pose sur l’image, suit vos mouvements, et chaque disjoncteur touché montre sa fiche.'}),
+    h('p',{class:'muted',text:'Ce mode est inclus dans les forfaits payants.'})],
+    actions:[{label:'Fermer',kind:'ghost'},{label:'Voir les forfaits',kind:'primary',onClick:()=>{location.hash='#/abonnement';}}]});
+   return;
+  }
   import('./ar.js').then(m=>m.openAr({panel,onOpenCircuit:id=>openCircuit(id)})).catch(e=>toast(e.message||'Le mode caméra n’a pas pu s’ouvrir.'));
  }
- const arEntry=()=>h('button',{type:'button',class:'ghost sm ar-entry',onclick:openCamera},'📷 Voir à la caméra (réalité augmentée)');
+ const arEntry=()=>h('button',{type:'button',class:'ghost sm ar-entry',onclick:openCamera},arAllowed?'📷 Voir à la caméra (réalité augmentée)':'🔒 Voir à la caméra (réalité augmentée)');
  function renderHead(){
   const s=stats(panel.circuits),det=panel.details||{};
   ctx.remember?.({id:panel.id,name:panel.name,tag:panel.tag,site:site.name,siteId:site.id,toConfirm:s.toConfirm});
