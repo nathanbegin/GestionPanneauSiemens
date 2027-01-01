@@ -193,3 +193,25 @@ test('la consigne de l’IA décrit les bipolaires Siemens et la bande A/B',asyn
  const t=scanPrompt();
  assert.match(t,/moulé DEUX fois/);assert.match(t,/half vide/);assert.match(t,/jumelé \(tandem\) est l’inverse/);
 });
+
+// Vraie lecture du 1er janvier 2027 (gpt-6-luna) sur la photo du Siemens EQ : aucun calibre lu, et les lignes A/B
+// du répertoire recopiées comme des demi-emplacements (ex. « chauffe » sur 37B et « illisible » sur 39A).
+test('lecture réelle sans calibres : demi-emplacements seuls et bipolaires regroupés',()=>{
+ const B=(position,half,label,o={})=>({position,poles:1,handle_tie:'unknown',half,spans_next:false,amps:null,label,label_source:label?'directory':'none',protection:'Inconnue',confidence:.5,...o});
+ const D=(position,label)=>B(position,'',label,{poles:2,handle_tie:'common'});
+ const breakers=[D(1,'poêle'),B(5,'A','écl + pris'),B(5,'B','pris ext'),B(7,'B','GARAGE'),B(11,'A','comptoir'),B(13,'B','chauffage'),B(15,'B','bain'),
+  B(17,'A','FRIGIDAIRE'),B(17,'B','écl. + pris'),B(19,'A','pris ext.'),B(19,'B','écl. + pris'),B(21,'A','écl. + pris'),B(21,'B','laveuse'),B(23,'A','écl. + pris'),B(23,'B','lave-vaisselle'),
+  B(25,'A','comptoir'),B(27,'A','comptoir'),B(29,'A','écl. + pris'),B(29,'B','four micro-onde'),B(31,'A','comptoir'),D(33,'sécheuse'),B(37,'B','chauffe'),B(39,'A','illisible'),
+  D(2,'désignation biffée'),D(16,'chauffage central'),B(20,'A','pris'),B(20,'B','prise'),B(22,'A','frigo princ'),B(22,'B','écl. + pris'),B(24,'A','écl. + pris'),B(26,'','congélateur'),
+  B(28,'A','pris'),B(28,'B','écl. + pris'),D(30,'chauffage'),B(34,'','réservoir'),B(36,'A','hall'),B(36,'B','chauffage'),D(38,'POMPE')];
+ const p=scanToPanel({...scan,positions:40,breakers});
+ validate(p.circuits,{positions:p.positions});
+ const at=slot=>p.circuits.find(c=>c.slots.includes(slot));
+ const pos=slot=>[...new Set(at(slot).slots.map(s=>parseInt(s,10)))];
+ assert.deepEqual(pos('13A'),[13,15]);assert.equal(at('13A').label,'chauffage bain');
+ assert.deepEqual(pos('37A'),[37,39]);assert.equal(at('37A').label,'chauffe');
+ assert.deepEqual(at('7A').slots,['7A','7B']);assert.equal(at('7A').label,'GARAGE','moitié seule → pleine position');
+ for(const n of [5,17,19,21,23,20,22,28,36]){assert.deepEqual(at(n+'A').slots,[n+'A'],'jumelé '+n);}
+ for(const n of [25,27,31])assert.deepEqual(pos(n+'A'),[n],'comptoir '+n+' seul');
+ assert.ok(p.warnings.some(w=>/une seule moitié lue/.test(w)));
+});

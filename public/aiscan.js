@@ -19,6 +19,28 @@ const normLabel=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
 // Mots d'un circuit de 120 V (prises, éclairage, petits appareils) : une désignation qui en contient n'est pas la suite d'une charge de 240 V.
 const LOAD120=/prise|\bpris\b|\b[ée]cl|lumi|[ée]clairage|frig|r[ée]frig|comptoir|lave|micro|cong[ée]l|laveuse|t[ée]l[ée]|ordi|bureau/i;
 const HEAT240=/chauff|r[ée]servoir|eau chaude|plinthe|thermopompe|climatis|air clim|s[ée]cheuse|cuisini|po[êe]le|four\b|borne|spa\b|piscine/i;
+// Désignation utile : « illisible », « ? »… ne comptent pas comme une désignation.
+const PLACEHOLDER=/^(illisible|illegible|unreadable|\?+|-+|n\/?a|inconnu|unknown)$/i;
+const labelOf=b=>{const t=b.label_source==='none'?'':str(b.label,100);return PLACEHOLDER.test(t)?'':t;};
+/**
+ * Demi-emplacement seul : l'IA a noté half A ou B pour un disjoncteur, mais rien d'autre n'est lu à cette position
+ * (souvent parce que le répertoire a une ligne A et une ligne B par numéro). Un jumelé a deux moitiés : un
+ * disjoncteur seul sur sa position est traité comme pleine position, ce qui permet ensuite de retrouver un bipolaire.
+ * Les demi-disjoncteurs à cheval (spans_next) gardent leur moitié. Modifie `breakers` sur place.
+ */
+export function promoteLoneHalves(breakers,warnings=[]){
+ const lone=[];
+ for(const b of breakers){
+  if(!b.half||b.spans_next===true||b.poles!==1)continue;
+  const others=breakers.filter(x=>x!==b&&x.position===b.position);
+  // Moitié occupée par le second demi-emplacement d'un voisin à cheval (ex. 5B + 7A) : c'est un vrai demi-disjoncteur.
+  const straddled=breakers.some(x=>x.spans_next===true&&x.half==='B'&&x.position+2===b.position&&b.half==='A');
+  if(others.length||straddled)continue;
+  b.half='';lone.push(b.position);
+ }
+ if(lone.length)warnings.push(`Position${lone.length>1?'s':''} ${lone.join(', ')} : une seule moitié lue, traitée comme un disjoncteur pleine position. À vérifier sur le panneau (jumelé ou non).`);
+ return breakers;
+}
 /**
  * Bipolaire lu comme deux unipolaires : deux disjoncteurs pleine position aux numéros n et n+2 de la même colonne,
  * même calibre (ou un seul calibre lu), et l'un de ces indices : manettes reliées ; second pôle sans désignation propre
@@ -31,14 +53,16 @@ export function mergeSplitPoles(breakers,warnings=[]){
  for(const a of breakers){
   if(!single(a))continue;
   const b=breakers.find(x=>x!==a&&single(x)&&x.position===a.position+2);
-  if(!b||a.amps==null&&b.amps==null||a.amps!=null&&b.amps!=null&&a.amps!==b.amps)continue;
+  if(!b||a.amps!=null&&b.amps!=null&&a.amps!==b.amps)continue;
   if(a.handle_tie==='separate'||b.handle_tie==='separate')continue;
   const amps=a.amps??b.amps;
-  const la=a.label_source==='none'?'':str(a.label,100),lb=b.label_source==='none'?'':str(b.label,100);
+  const la=labelOf(a),lb=labelOf(b);
   const tied=a.handle_tie==='common'||b.handle_tie==='common';
   const sameOrEmpty=!lb||!la||normLabel(la)===normLabel(lb);
   const joined=sameOrEmpty?(la||lb):`${la} ${lb}`;
   const heavy=amps>=25||B240.test(joined)||HEAT240.test(joined);
+  // Sans aucun calibre lu, il faut au moins une désignation de charge de 240 V ou des manettes reliées.
+  if(amps==null&&!tied&&!(B240.test(joined)||HEAT240.test(joined)))continue;
   // Deux désignations différentes : la seconde doit être la suite de la première (ni un circuit de 120 V,
   // ni une autre charge de 240 V complète comme « Sécheuse » ou « Chauffe-eau »).
   const continuation=!sameOrEmpty&&!LOAD120.test(la)&&!LOAD120.test(lb)&&!B240.test(lb)&&(amps>=25||HEAT240.test(joined));
@@ -47,7 +71,7 @@ export function mergeSplitPoles(breakers,warnings=[]){
   Object.assign(a,{poles:2,handle_tie:'common',amps,label:joined.slice(0,100),label_source:joined?src.label_source:'none',
    confidence:Math.min(typeof a.confidence==='number'?a.confidence:0.5,typeof b.confidence==='number'?b.confidence:0.5,0.7)});
   b._pole2=true;
-  warnings.push(`Positions ${a.position} et ${b.position} : deux pôles de ${amps} A lus séparément, regroupés en un bipolaire${joined?' « '+joined.slice(0,60)+' »':''}. À vérifier sur le panneau.`);
+  warnings.push(`Positions ${a.position} et ${b.position} : deux pôles${amps?' de '+amps+' A':''} lus séparément, regroupés en un bipolaire${joined?' « '+joined.slice(0,60)+' »':''}. À vérifier sur le panneau.`);
  }
  for(let i=breakers.length-1;i>=0;i--)if(breakers[i]._pole2)breakers.splice(i,1);
  return breakers;
@@ -66,6 +90,7 @@ export function scanToPanel(scan={}){
   // on garde le multipolaire. Seul un demi-disjoncteur à cheval (nB + n+2 A, spans_next) garde sa moitié.
   .map(b=>b.poles>1&&b.half&&!(b.half==='B'&&b.spans_next===true)?{...b,half:'',spans_next:false}:b)
   .sort((a,b)=>a.position-b.position||(a.half<b.half?-1:1));
+ promoteLoneHalves(breakers,warnings);
  mergeSplitPoles(breakers,warnings);
  const highest=Math.max(0,...breakers.map(b=>b.position+(b.poles-1)*2),...(scan.empty_positions||[]).filter(Number.isInteger));
  let positions=clampPositions(Math.max(Number.isInteger(scan.positions)?scan.positions:0,highest,MIN_POSITIONS));
