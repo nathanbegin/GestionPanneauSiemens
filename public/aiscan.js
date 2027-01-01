@@ -13,6 +13,34 @@ export function snapAmps(a){
  return Math.abs(best-a)<=5?best:null;
 }
 const str=(v,max)=>String(v??'').replace(/\s+/g,' ').trim().slice(0,max);
+// Désignations de charges de 240 V (normalement sur un bipolaire).
+export const B240=/cuisini|poêle|poele|sécheuse|secheuse|chauffe-eau|chauffage|plinthe|thermopompe|climatis|borne|recharge|spa\b|piscine|range|dryer|water heater|heater|\bEV\b|induction/i;
+const normLabel=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+/**
+ * Bipolaire lu comme deux unipolaires : deux disjoncteurs pleine position aux numéros n et n+2 de la même colonne,
+ * même calibre, et soit des manettes reliées, soit une charge de 240 V ou un calibre de 25 A et plus dont le second
+ * pôle n'a pas de désignation propre (ex. Siemens : calibre moulé en haut et en bas de la manette large).
+ * Les deux lectures sont fusionnées en un bipolaire à confirmer. Modifie `breakers` sur place.
+ */
+export function mergeSplitPoles(breakers,warnings=[]){
+ const single=b=>!b.half&&b.poles===1&&!b._pole2;
+ for(const a of breakers){
+  if(!single(a)||a.amps==null)continue;
+  const b=breakers.find(x=>x!==a&&single(x)&&x.position===a.position+2);
+  if(!b||b.amps!==a.amps)continue;
+  const tied=a.handle_tie==='common'||b.handle_tie==='common';
+  const noOwnLabel=b.label_source==='none'||!str(b.label,100)||normLabel(b.label)===normLabel(a.label);
+  const heavy=a.amps>=25||B240.test(a.label||'')||B240.test(b.label||'');
+  if(a.handle_tie==='separate'||b.handle_tie==='separate'||!(tied||(noOwnLabel&&heavy)))continue;
+  const label=a.label_source!=='none'&&str(a.label,100)?a:b;
+  Object.assign(a,{poles:2,handle_tie:'common',label:label.label,label_source:label.label_source,
+   confidence:Math.min(typeof a.confidence==='number'?a.confidence:0.5,typeof b.confidence==='number'?b.confidence:0.5,0.7)});
+  b._pole2=true;
+  warnings.push(`Positions ${a.position} et ${b.position} : deux pôles de ${a.amps} A lus séparément, regroupés en un bipolaire. À vérifier sur le panneau.`);
+ }
+ for(let i=breakers.length-1;i>=0;i--)if(breakers[i]._pole2)breakers.splice(i,1);
+ return breakers;
+}
 
 /**
  * scan : objet renvoyé par le modèle (voir api/_lib/ai.js, SCAN_SCHEMA).
@@ -23,7 +51,11 @@ export function scanToPanel(scan={}){
  const warnings=[...(Array.isArray(scan.warnings)?scan.warnings.map(w=>str(w,200)).filter(Boolean):[])];
  const breakers=(Array.isArray(scan.breakers)?scan.breakers:[]).filter(b=>Number.isInteger(b?.position)&&b.position>=1&&b.position<=MAX_POSITIONS)
   .map(b=>({...b,poles:[1,2,3].includes(b.poles)?b.poles:1,half:b.half==='A'||b.half==='B'?b.half:''}))
+  // Bipolaire ou tripolaire pleine hauteur noté avec un demi-emplacement (bande A/B imprimée, ex. Siemens EQ) :
+  // on garde le multipolaire. Seul un demi-disjoncteur à cheval (nB + n+2 A, spans_next) garde sa moitié.
+  .map(b=>b.poles>1&&b.half&&!(b.half==='B'&&b.spans_next===true)?{...b,half:'',spans_next:false}:b)
   .sort((a,b)=>a.position-b.position||(a.half<b.half?-1:1));
+ mergeSplitPoles(breakers,warnings);
  const highest=Math.max(0,...breakers.map(b=>b.position+(b.poles-1)*2),...(scan.empty_positions||[]).filter(Number.isInteger));
  let positions=clampPositions(Math.max(Number.isInteger(scan.positions)?scan.positions:0,highest,MIN_POSITIONS));
  if(Number.isInteger(scan.positions)&&scan.positions<highest)warnings.push(`Le nombre de positions lu (${scan.positions}) est inférieur à la position la plus haute (${highest}) : ${positions} positions retenues.`);
@@ -40,6 +72,8 @@ export function scanToPanel(scan={}){
    if(!id)throw Error('position introuvable');
    // Position déjà occupée par un disjoncteur lu précédemment (ex. 2e pôle d'un bipolaire).
    const cur=circuits.find(c=>c.id===id);
+   // Second pôle d'un multipolaire déjà placé, redéclaré par l'IA avec le même calibre : rien à ajouter.
+   if(review[id]&&!b.half&&slotPos(cur.slots[0])!==n&&new Set(cur.slots.map(slotPos)).size>1&&(b.amps==null||snapAmps(b.amps)===cur.amps))continue;
    if(review[id]&&!(b.half&&cur.slots.length===2)||slotPos(cur.slots[0])!==n)throw Error(`position déjà occupée par le circuit ${cur.label||cur.id}`);
    if(b.half){circuits=reshape(circuits,id,'tandem',positions);id=idAt(`${n}${b.half}`);}
    else if(b.poles>1)circuits=reshape(circuits,id,b.poles===2?'double':'triple',positions);
@@ -72,7 +106,6 @@ export function scanToPanel(scan={}){
   }
  }
  // Charges de 240 V lues comme unipolaires : probablement un bipolaire mal vu.
- const B240=/cuisini|poêle|poele|sécheuse|secheuse|chauffe-eau|chauffage|plinthe|thermopompe|climatis|borne|recharge|spa\b|piscine|range|dryer|water heater|heater|\bEV\b|induction/i;
  for(const c of circuits){
   if(c.slots.length===2&&slotPos(c.slots[0])===slotPos(c.slots[1])&&c.label&&B240.test(c.label)&&(c.amps||0)>=25&&review[c.id])
    warnings.push(`Position ${slotPos(c.slots[0])} : « ${c.label} » (${c.amps} A) est lu comme unipolaire, mais ce type de charge est normalement sur un bipolaire (positions ${slotPos(c.slots[0])} et ${slotPos(c.slots[0])+2}). À vérifier sur le panneau.`);
