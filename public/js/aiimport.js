@@ -305,8 +305,26 @@ export async function aiImportDialog({site,siblings=[],onCreated,target=null,onA
    await showFound(prog,np);
    let circuits=np.circuits,positions=np.positions;
    if(positions<p.positions){circuits=resize(circuits,p.positions);positions=p.positions;}
-   // Les corrections de l'utilisateur sont réappliquées si le disjoncteur occupe les mêmes positions.
    const key=c=>c.slots.join(',');
+   // Disjoncteurs groupés déjà établis (bipolaires, tripolaires, demi-emplacements groupés) : si la nouvelle lecture
+   // les a défaits, on les remet. Un groupe corrigé par l'utilisateur est toujours remis ; un groupe lu par l'IA
+   // cède la place seulement si la nouvelle lecture met un autre disjoncteur décrit sur ces emplacements.
+   const review={...np.review};
+   const isGroup=c=>c.slots.length>1&&new Set(c.slots.map(slotPos)).size>1;
+   for(const g of current.filter(c=>isGroup(c)&&(c.label||c.amps!=null||state.edited.has(c.id)))){
+    if(circuits.some(c=>key(c)===key(g)))continue;
+    const hit=circuits.filter(c=>c.slots.some(s=>g.slots.includes(s)));
+    const described=hit.filter(c=>c.label||c.amps!=null);
+    if(!state.edited.has(g.id)&&described.some(c=>isGroup(c)||c.slots.some(s=>!g.slots.includes(s))))continue;
+    const first=described.find(c=>c.slots.includes(g.slots[0]))||described[0];
+    const keep={...g,label:g.label||first?.label||'',amps:g.amps??first?.amps??null};
+    try{
+     circuits=mergeScanned(circuits,[keep],positions,{replace:true}).circuits;
+     const placed=circuits.find(c=>key(c)===key(g));
+     if(placed){if(p.review[g.id])review[placed.id]=p.review[g.id];else delete review[placed.id];}
+    }catch(e){console.warn('groupe non remis',key(g),e.message);}
+   }
+   // Les corrections de l'utilisateur sont réappliquées si le disjoncteur occupe les mêmes positions.
    const mine=new Map(current.filter(c=>state.edited.has(c.id)).map(c=>[key(c),c]));
    const edited=new Set();
    circuits=circuits.map(c=>{const m=mine.get(key(c));if(!m)return c;edited.add(c.id);return {...c,label:m.label,amps:m.amps,status:m.status,vacant:m.vacant};});
@@ -319,7 +337,7 @@ export async function aiImportDialog({site,siblings=[],onCreated,target=null,onA
     if(!b){if(has)changed.set(c.id,'nouveau');continue;}
     if(has&&(b.label!==c.label||b.amps!==c.amps||!!b.vacant!==!!c.vacant))changed.set(c.id,(b.label||b.amps||b.vacant)?'modifié':'nouveau');
    }
-   const np2={...p,positions,circuits,review:{...np.review},steps:np.steps,warnings:np.warnings};
+   const np2={...p,positions,circuits,review,steps:np.steps,warnings:np.warnings};
    const note2=`${changed.size} circuit(s) ajouté(s) ou modifié(s) grâce aux photos de précision.`+(np.warnings.length?' À vérifier : '+np.warnings.slice(0,4).join(' · '):'');
    confirm(np2,{circuits,edited,changed,note:note2});
   }catch(e){prog.stop();clarify(p,state,e.message);}
