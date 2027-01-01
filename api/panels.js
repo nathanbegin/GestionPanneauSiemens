@@ -98,6 +98,8 @@ export default route(['GET','POST','PUT','DELETE'],async(req,res)=>{
   try{out=await scanPanel({files:data.files,hint:data.hint||{},settings,lite:allow.lite});}
   catch(x){await sql`INSERT INTO app_ai_scans(user_id,model,ok) VALUES(${user.id},${aiModel(settings)},false)`;throw x;}
   await sql`INSERT INTO app_ai_scans(user_id,model,input_tokens,output_tokens) VALUES(${user.id},${out.model},${out.usage.input},${out.usage.output})`;
+  // Diagnostic (journal Vercel) : forme des disjoncteurs lus, sans les désignations.
+  try{console.log('scan breakers',out.model,JSON.stringify((out.scan.breakers||[]).map(b=>[b.position,b.half,b.poles,b.handle_tie,b.spans_next?1:0,b.amps,b.label_source])));}catch{}
   if(!out.scan.is_panel)return res.status(200).json({notPanel:true,summary:out.scan.summary||'',warnings:out.scan.warnings||[],used:used+1,monthly:allow.monthly});
   const proposal=check(()=>scanToPanel(out.scan));
   // Modèle de panneau : rapproché de la bibliothèque (forfaits Électricien) à partir du numéro de catalogue lu.

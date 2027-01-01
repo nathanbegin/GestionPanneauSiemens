@@ -157,32 +157,35 @@ test('bipolaires mal lus par l’IA : regroupés sans toucher aux jumelés',asyn
   B(7,60,{poles:2,half:'A',handle_tie:'common',label:'Garage'}),     // bipolaire noté « 7A » à cause de la bande A/B
   B(9,60,{poles:1}),                                                 // son second pôle, redéclaré
   ...T(11,15,20,'Comptoir','Comptoir'),
-  B(13,15,{label:'Chauffage'}),B(15,15,{label:'Bain'}),             // deux unipolaires de 15 A distincts
+  B(13,15,{label:'Chauffage'}),B(15,15,{label:'Bain'}),             // chauffage 15 A écrit sur deux lignes du répertoire
+  B(25,15,{label:'Comptoir'}),B(27,15,{label:'Comptoir'}),           // deux prises de comptoir : restent séparées
   ...T(17,15,15,'Frigo','ÉCL + prises'),...T(19,15,15),...T(21,15,15),
   B(33,30,{label:'Sécheuse'}),B(35,30,{label:'Sécheuse'}),           // même désignation recopiée sur les deux pôles
-  B(37,20,{label:'Chauffage'}),B(39,20),                             // chauffage 240 V de 20 A
+  B(37,20,{label:'Chauff'}),B(39,null,{label:'eau'}),                // « Chauff » + « eau », second calibre illisible
   B(2,60,{poles:2,handle_tie:'common',label:'Sous-panneau'}),
   B(16,100,{label:'Chauffe-eau'}),B(18,100,{handle_tie:'common'}),
-  B(20,15),B(22,15),B(24,15),                                        // unipolaires de 15 A sans désignation : restent séparés
+  B(20,15,{label:'Prise'}),B(22,15,{label:'Frigidaire'}),B(24,15),  // unipolaires de 15 A : restent séparés
   B(30,20,{label:'Plinthes'}),B(32,20,{label:'Plinthes'}),
-  B(34,30,{poles:2,half:'B',spans_next:false,handle_tie:'common',label:'Réservoir eau chaude'}),
+  B(34,30,{label:'Réservoir'}),B(36,30,{label:'eau chaude'}),
   B(38,20,{label:'Pompe',handle_tie:'separate'}),B(40,20,{handle_tie:'separate'}), // manettes indépendantes : pas regroupés
  ];
  const p=scanToPanel({...scan,positions:40,empty_positions:[6,8,10,12,14],breakers});
  validate(p.circuits,{positions:p.positions});
  const at=slot=>p.circuits.find(c=>c.slots.includes(slot));
  const pos=slot=>[...new Set(at(slot).slots.map(s=>parseInt(s,10)))];
- for(const [n,amps] of [[1,40],[7,60],[33,30],[37,20],[2,60],[16,100],[30,20],[34,30]]){
+ for(const [n,amps] of [[1,40],[7,60],[13,15],[33,30],[37,20],[2,60],[16,100],[30,20],[34,30]]){
   assert.deepEqual(pos(n+'A'),[n,n+2],`bipolaire ${amps} A en ${n}-${n+2}`);assert.equal(at(n+'A').amps,amps);
  }
  assert.equal(at('1A').label,'Poêle');assert.equal(at('16A').label,'Chauffe-eau');assert.equal(at('34A').label,'Réservoir eau chaude');
+ assert.equal(at('13A').label,'Chauffage Bain');assert.equal(at('37A').label,'Chauff eau');assert.equal(at('33A').label,'Sécheuse');
  assert.equal(at('1A').status,'À confirmer','bipolaire regroupé : à confirmer');
  for(const n of [11,17,19,21]){assert.deepEqual(at(n+'A').slots,[n+'A'],'jumelé '+n);assert.deepEqual(at(n+'B').slots,[n+'B']);}
- for(const n of [13,15,20,22,24,38,40])assert.deepEqual(pos(n+'A'),[n],'unipolaire '+n);
+ for(const n of [20,22,24,25,27,38,40])assert.deepEqual(pos(n+'A'),[n],'unipolaire '+n);
  assert.ok(!p.warnings.some(w=>/ignoré/.test(w)),'second pôle redéclaré : pas d’avertissement « ignoré »');
  assert.ok(p.warnings.some(w=>/Positions 1 et 3/.test(w)));
  // La fonction seule ne regroupe pas deux calibres différents.
  const two=[B(1,40),B(3,30)];mergeSplitPoles(two);assert.equal(two.length,2);
+ const loads=[B(1,30,{label:'Sécheuse'}),B(3,30,{label:'Chauffe-eau'})];mergeSplitPoles(loads);assert.equal(loads.length,2,'deux charges de 240 V distinctes');
 });
 
 test('la consigne de l’IA décrit les bipolaires Siemens et la bande A/B',async()=>{

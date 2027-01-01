@@ -16,27 +16,38 @@ const str=(v,max)=>String(v??'').replace(/\s+/g,' ').trim().slice(0,max);
 // Désignations de charges de 240 V (normalement sur un bipolaire).
 export const B240=/cuisini|poêle|poele|sécheuse|secheuse|chauffe-eau|chauffage|plinthe|thermopompe|climatis|borne|recharge|spa\b|piscine|range|dryer|water heater|heater|\bEV\b|induction/i;
 const normLabel=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+// Mots d'un circuit de 120 V (prises, éclairage, petits appareils) : une désignation qui en contient n'est pas la suite d'une charge de 240 V.
+const LOAD120=/prise|\bpris\b|\b[ée]cl|lumi|[ée]clairage|frig|r[ée]frig|comptoir|lave|micro|cong[ée]l|laveuse|t[ée]l[ée]|ordi|bureau/i;
+const HEAT240=/chauff|r[ée]servoir|eau chaude|plinthe|thermopompe|climatis|air clim|s[ée]cheuse|cuisini|po[êe]le|four\b|borne|spa\b|piscine/i;
 /**
  * Bipolaire lu comme deux unipolaires : deux disjoncteurs pleine position aux numéros n et n+2 de la même colonne,
- * même calibre, et soit des manettes reliées, soit une charge de 240 V ou un calibre de 25 A et plus dont le second
- * pôle n'a pas de désignation propre (ex. Siemens : calibre moulé en haut et en bas de la manette large).
+ * même calibre (ou un seul calibre lu), et l'un de ces indices : manettes reliées ; second pôle sans désignation propre
+ * (ou la même) avec un calibre de 25 A et plus ou une charge de 240 V ; désignation écrite sur deux lignes du répertoire
+ * (ex. « Chauff » + « eau », « Réservoir » + « eau chaude ») qui forme une charge de 240 V.
  * Les deux lectures sont fusionnées en un bipolaire à confirmer. Modifie `breakers` sur place.
  */
 export function mergeSplitPoles(breakers,warnings=[]){
  const single=b=>!b.half&&b.poles===1&&!b._pole2;
  for(const a of breakers){
-  if(!single(a)||a.amps==null)continue;
+  if(!single(a))continue;
   const b=breakers.find(x=>x!==a&&single(x)&&x.position===a.position+2);
-  if(!b||b.amps!==a.amps)continue;
+  if(!b||a.amps==null&&b.amps==null||a.amps!=null&&b.amps!=null&&a.amps!==b.amps)continue;
+  if(a.handle_tie==='separate'||b.handle_tie==='separate')continue;
+  const amps=a.amps??b.amps;
+  const la=a.label_source==='none'?'':str(a.label,100),lb=b.label_source==='none'?'':str(b.label,100);
   const tied=a.handle_tie==='common'||b.handle_tie==='common';
-  const noOwnLabel=b.label_source==='none'||!str(b.label,100)||normLabel(b.label)===normLabel(a.label);
-  const heavy=a.amps>=25||B240.test(a.label||'')||B240.test(b.label||'');
-  if(a.handle_tie==='separate'||b.handle_tie==='separate'||!(tied||(noOwnLabel&&heavy)))continue;
-  const label=a.label_source!=='none'&&str(a.label,100)?a:b;
-  Object.assign(a,{poles:2,handle_tie:'common',label:label.label,label_source:label.label_source,
+  const sameOrEmpty=!lb||!la||normLabel(la)===normLabel(lb);
+  const joined=sameOrEmpty?(la||lb):`${la} ${lb}`;
+  const heavy=amps>=25||B240.test(joined)||HEAT240.test(joined);
+  // Deux désignations différentes : la seconde doit être la suite de la première (ni un circuit de 120 V,
+  // ni une autre charge de 240 V complète comme « Sécheuse » ou « Chauffe-eau »).
+  const continuation=!sameOrEmpty&&!LOAD120.test(la)&&!LOAD120.test(lb)&&!B240.test(lb)&&(amps>=25||HEAT240.test(joined));
+  if(!(tied||(sameOrEmpty&&heavy)||continuation))continue;
+  const src=la?a:b;
+  Object.assign(a,{poles:2,handle_tie:'common',amps,label:joined.slice(0,100),label_source:joined?src.label_source:'none',
    confidence:Math.min(typeof a.confidence==='number'?a.confidence:0.5,typeof b.confidence==='number'?b.confidence:0.5,0.7)});
   b._pole2=true;
-  warnings.push(`Positions ${a.position} et ${b.position} : deux pôles de ${a.amps} A lus séparément, regroupés en un bipolaire. À vérifier sur le panneau.`);
+  warnings.push(`Positions ${a.position} et ${b.position} : deux pôles de ${amps} A lus séparément, regroupés en un bipolaire${joined?' « '+joined.slice(0,60)+' »':''}. À vérifier sur le panneau.`);
  }
  for(let i=breakers.length-1;i>=0;i--)if(breakers[i]._pole2)breakers.splice(i,1);
  return breakers;
