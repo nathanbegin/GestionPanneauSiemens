@@ -35,7 +35,11 @@ export function promoteLoneHalves(breakers,warnings=[]){
   const others=breakers.filter(x=>x!==b&&x.position===b.position);
   // Moitié occupée par le second demi-emplacement d'un voisin à cheval (ex. 5B + 7A) : c'est un vrai demi-disjoncteur.
   const straddled=breakers.some(x=>x.spans_next===true&&x.half==='B'&&x.position+2===b.position&&b.half==='A');
-  if(others.length||straddled)continue;
+  // Deux moitiés seules voisines à cheval (ex. 9B et 11A) avec la même désignation : sans doute un seul disjoncteur
+  // sur deux demi-emplacements, proposé au regroupement à la confirmation ; on les laisse en moitiés.
+  const twin=breakers.find(x=>x!==b&&x.poles===1&&x.half&&(b.half==='B'?x.half==='A'&&x.position===b.position+2:x.half==='B'&&x.position===b.position-2));
+  const twinAlone=twin&&!breakers.some(y=>y!==twin&&y.position===twin.position);
+  if(others.length||straddled||(twinAlone&&labelOf(twin)&&normLabel(labelOf(twin))===normLabel(labelOf(b))))continue;
   b.half='';lone.push(b.position);
  }
  if(lone.length)warnings.push(`Position${lone.length>1?'s':''} ${lone.join(', ')} : une seule moitié lue, traitée comme un disjoncteur pleine position. À vérifier sur le panneau (jumelé ou non).`);
