@@ -20,8 +20,8 @@ function panelBox(p){
  return h('a',{class:'mm-node mm-panel'+(p.kind==='Principal'?' principal':''),href:'#/panneaux/'+p.id},
   h('span',{class:'mm-title'},p.tag?h('span',{class:'badge tag',text:p.tag}):null,h('b',{text:p.name})),
   info&&h('span',{class:'mm-line',text:info}),
-  fedFrom(p)&&(circ||amps)?h('span',{class:'mm-line mm-feed'},icon('zap',13),h('span',{},h('span',{text:'Circuit '+(circ||'?')}),amps?' · '+amps+' A':'')):null,
-  p.location?h('span',{class:'mm-line mm-loc',text:'📍 '+p.location}):null,
+  fedFrom(p)&&(circ||amps)?h('span',{class:'mm-line mm-ico mm-feed'},icon('zap',13),h('span',{},h('span',{text:'Circuit '+(circ||'?')}),amps?' · '+amps+' A':'')):null,
+  p.location?h('span',{class:'mm-line mm-ico'},icon('pin',13),h('span',{text:p.location})):null,
   pr!=null&&pr<100?h('span',{class:'mm-prog','aria-label':`Avancement ${pr} %`},h('i',{style:{width:Math.max(pr,2)+'%'}})):null);
 }
 function siteBox(s,{link}){
@@ -29,7 +29,7 @@ function siteBox(s,{link}){
  return h(link?'a':'div',{class:'mm-node mm-site',...(link?{href:'#/sites/'+s.id}:{})},
   h('span',{class:'mm-title'},icon('house',16),h('b',{text:s.name})),
   h('span',{class:'mm-line'},locality(s)?h('span',{text:locality(s)}):null,locality(s)?' · ':null,h('span',{text:plural(n,'panneau','panneaux')})),
-  s.shared?h('span',{class:'mm-line',text:'👥 Partagé par '+s.shared.by}):null);
+  s.shared?h('span',{class:'mm-line mm-ico'},icon('users',13),h('span',{text:'Partagé par '+s.shared.by})):null);
 }
 const panelTree=t=>({el:panelBox(t.panel),children:t.children.map(panelTree)});
 function siteTree(s,opts){

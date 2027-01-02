@@ -2141,6 +2141,7 @@ export default [
  ["Plus d’actions", "More actions"],
  ["Partager ce site", "Share this site"],
  ["Carte", "Map"],
+ ["Partagé par {}", "Shared by {}"],
  ["Affichage : tuiles, liste ou carte", "View: tiles, list or map"],
  ["Voir la carte", "View the map"],
  ["{} site", "{} site"],
