@@ -81,7 +81,7 @@ export function mindMap(sites,{single=false}={}){
  const small=()=>viewport.clientWidth<640;
  // Replier / déplier une branche (bouton rond au bord droit de la boîte).
  const folds=new Map();
- for(const n of all)if(n!==root&&n.children.length&&!n.el.classList.contains('mm-empty')){
+ for(const n of all)if(n!==root&&n.children.some(c=>!c.el.classList.contains('mm-empty'))){
   const b=h('button',{type:'button',class:'mm-fold','data-no-icon':'',onclick:e=>{e.stopPropagation();n.collapsed=!n.collapsed;draw();}});
   folds.set(n,b);stage.append(b);n.el.classList.add('has-fold');
  }
@@ -104,7 +104,7 @@ export function mindMap(sites,{single=false}={}){
   if(auto)scale=fitScale();
   zoom(scale,false);
  }
- const fitScale=()=>{if(!lay)return 1;const f=(viewport.clientWidth-2)/lay.W;return Math.min(1,Math.max(small()?0.72:0.5,f));};
+ const fitScale=()=>{if(!lay)return 1;const f=(viewport.clientWidth-2)/lay.W;return Math.min(1,Math.max(small()?0.85:0.5,f));};
  const pct=h('span',{class:'mm-pct'});
  function zoom(s,manual=true){
   if(!lay)return;if(manual)auto=false;
