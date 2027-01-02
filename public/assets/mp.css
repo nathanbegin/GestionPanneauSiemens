@@ -1322,7 +1322,7 @@ header.topbar{padding-top:env(safe-area-inset-top,0px)}
 .mm-tools{display:flex;align-items:center;gap:6px;justify-content:flex-end;margin-bottom:8px}
 .mm-tools button{min-height:36px;min-width:40px;padding:4px 12px;font-weight:700}
 .mm-pct{font-size:13px;color:var(--muted);min-width:46px;text-align:center;font-variant-numeric:tabular-nums}
-.mm-viewport{overflow:auto;max-height:72vh;min-height:160px;background:var(--card);border:1px solid var(--line);border-radius:14px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;cursor:grab;touch-action:pan-x pan-y pinch-zoom}
+.mm-viewport{overflow:auto;max-height:72vh;min-height:100px;background:var(--card);border:1px solid var(--line);border-radius:14px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;cursor:grab;touch-action:pan-x pan-y pinch-zoom}
 .mm-viewport.dragging{cursor:grabbing;user-select:none}
 .mm-viewport:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 .mm-sizer{position:relative}
