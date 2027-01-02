@@ -10,7 +10,7 @@ import {trashSite,listTrash,restoreTrash,purgeTrash} from './_lib/trash.js';
 import {inboxFor,createHandoff,listHandoffs,revokeHandoff,previewHandoff,acceptHandoff,declineHandoff,clientSiteIds} from './_lib/handoff.js';
 import {entitlement} from './_lib/plans.js';
 // Panneau dans la liste « Mes sites » : avancement et lien d'alimentation (carte mentale).
-const listPanels=rows=>{const amps=feedAmps(rows);return rows.map(r=>{const p=panelSummary(r);return {id:p.id,name:p.name,tag:p.tag,kind:p.kind,location:p.location,progress:p.stats.progress,mainAmps:p.details?.mainAmps??null,fedFrom:p.details?.fedFrom||'',fedFromCircuit:p.details?.fedFromCircuit||'',feedAmps:amps.get(p.id)??null};});};
+const listPanels=rows=>{const amps=feedAmps(rows);return rows.map(r=>{const p=panelSummary(r);return {id:p.id,name:p.name,tag:p.tag,kind:p.kind,location:p.location,positions:p.positions,brand:p.details?.brand||'',model:p.details?.model||'',progress:p.stats.progress,mainAmps:p.details?.mainAmps??null,fedFrom:p.details?.fedFrom||'',fedFromCircuit:p.details?.fedFromCircuit||'',feedAmps:amps.get(p.id)??null};});};
 import {adminEmails} from './_lib/auth.js';
 
 export default route(['GET','POST','PUT','DELETE'],async(req,res)=>{

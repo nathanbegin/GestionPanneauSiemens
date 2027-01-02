@@ -1363,3 +1363,15 @@ a.mm-site:hover{border-color:var(--lime)}
 .side-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .side-head h3{margin:0}
 @media (max-width:520px){.view-switch.three button span{display:none}.view-switch.three button{padding:8px 12px}}
+/* Téléphone : carte en arbre indenté, sans défilement horizontal ni zoom. */
+.mindmap.outline .mm-viewport{max-height:none;overflow-x:hidden;cursor:default}
+.mindmap.outline .mm-links path{stroke-width:1.6}
+@media (max-width:540px){
+ .panels-bar{gap:6px;padding-left:8px;flex-wrap:wrap}
+ .view-switch.three button .ic{margin-right:0}
+ .panels-bar h2{font-size:17px;min-width:0}
+ .panels-bar>.icon-btn{width:40px}
+ .panels-bar .view-switch.three{flex:none}
+ .panels-bar .view-switch.three button{padding:8px 9px;min-width:0}
+ .sites-tools .view-switch.three button{padding:8px 9px}
+}
