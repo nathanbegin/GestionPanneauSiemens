@@ -11,13 +11,13 @@ const fedFrom=p=>p.fedFrom??p.details?.fedFrom??'';
 const fedCircuit=p=>p.fedFromCircuit??p.details?.fedFromCircuit??'';
 const mainAmps=p=>p.mainAmps??p.details?.mainAmps??null;
 // Marque, modèle et nombre de positions : distinguent deux panneaux du même nom.
-const equip=p=>[[p.brand??p.details?.brand,p.model??p.details?.model].filter(Boolean).join(' '),p.positions?p.positions+' pos.':''].filter(Boolean).join(' · ');
+const equip=p=>[p.brand??p.details?.brand,p.model??p.details?.model].filter(Boolean).join(' ');
 const progressOf=p=>p.progress??p.stats?.progress??null;
 
 // ---------- Contenu des boîtes ----------
 function panelBox(p){
  const circ=fedCircuit(p),amps=p.feedAmps;
- const info=[p.kind,mainAmps(p)?mainAmps(p)+' A':''].filter(Boolean).join(' · ');
+ const info=[p.kind,mainAmps(p)?mainAmps(p)+' A':'',p.positions?p.positions+' pos.':''].filter(Boolean).join(' · ');
  const pr=progressOf(p);
  return h('a',{class:'mm-node mm-panel'+(p.kind==='Principal'?' principal':''),href:'#/panneaux/'+p.id},
   h('span',{class:'mm-title'},p.tag?h('span',{class:'badge tag',text:p.tag}):null,h('b',{text:p.name})),
