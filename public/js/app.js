@@ -25,6 +25,7 @@ import {compareView} from './compare.js';
 import {lang,setLang,storeLang,followAccountLang} from '../i18n.js';
 import {designDialog} from './design.js';
 import {adminView} from './admin.js';
+import {mindMap} from './mindmap.js';
 
 const view=document.getElementById('view'),topbar=document.getElementById('topbar');
 const state={user:null,features:{},inbox:0};
@@ -193,12 +194,20 @@ function resetView(token){
 // ---------- Affichage tuiles / liste (mémorisé sur l'appareil) ----------
 const getPref=(k,d)=>{try{return localStorage.getItem(k)||d;}catch{return d;}};
 const setPref=(k,v)=>{try{localStorage.setItem(k,v);}catch{}};
-/** Bascule tuiles / liste sur `target` (élément « .cards »). */
-function viewToggle(key,target){
- let mode=getPref(key,'grid')==='list'?'list':'grid';
- const apply=()=>{target.classList.toggle('list',mode==='list');for(const b of box.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.mode===mode)),b.classList.toggle('on',b.dataset.mode===mode);};
- const mk=(m,ic,label)=>h('button',{type:'button','data-mode':m,'data-no-icon':'',onclick:()=>{mode=m;setPref(key,m);apply();}},icon(ic,16),h('span',{text:label}));
- const box=h('div',{class:'view-switch',role:'group','aria-label':'Affichage : tuiles ou liste'},mk('grid','grid','Tuiles'),mk('list','list','Liste'));
+/** Bascule tuiles / liste sur `target` (élément « .cards ») ; avec `map`, troisième choix « Carte » (carte mentale d'alimentation). */
+function viewToggle(key,target,{map}={}){
+ const modes=map?['grid','list','map']:['grid','list'];
+ let mode=modes.includes(getPref(key,'grid'))?getPref(key,'grid'):'grid',mapEl=null;
+ // Démonstration : on repart des tuiles (le tutoriel montre les tuiles de site et de panneau).
+ if(state.demo&&mode==='map')mode='grid';
+ const apply=()=>{
+  target.classList.toggle('list',mode==='list');
+  if(map){target.hidden=mode==='map';if(mode==='map'&&!mapEl){mapEl=map();target.after(mapEl);}if(mapEl)mapEl.hidden=mode!=='map';}
+  for(const b of box.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.mode===mode)),b.classList.toggle('on',b.dataset.mode===mode);
+ };
+ const mk=(m,ic,label)=>h('button',{type:'button','data-mode':m,'data-no-icon':'',title:label,onclick:()=>box.setMode(m)},icon(ic,16),h('span',{text:label}));
+ const box=h('div',{class:'view-switch'+(map?' three':''),role:'group','aria-label':map?'Affichage : tuiles, liste ou carte':'Affichage : tuiles ou liste'},mk('grid','grid','Tuiles'),mk('list','list','Liste'),map&&mk('map','mindmap','Carte'));
+ box.setMode=m=>{mode=m;setPref(key,m);apply();};
  apply();return box;
 }
 // ---------- Sites ----------
@@ -259,7 +268,7 @@ async function sitesView(){
   h('div',{class:'page-head'},h('div',{},h('div',{class:'eyebrow',text:`${lang==="en"?"Hello":"Bonjour"} ${first}`}),h('h1',{text:'Mes sites'}),h('div',{class:'sub',text:`${sites.length} site${sites.length>1?'s':''} · ${nPanels} panneau${nPanels>1?'x':''}`}))),
   h('div',{class:'sites-top'},plan||'',h('div',{class:'sites-actions'},bmS?.btn||'',h('button',{type:'button',class:'icon-btn','aria-label':'Corbeille',title:'Corbeille : sites et panneaux supprimés, récupérables 30 jours','data-no-icon':'',onclick:()=>trashDialog({onRestored:route})},icon('trash',22)),h('button',{type:'button',class:'primary new-site',onclick:create},'+ Nouveau site'))),
   inviteBox||'',nudge||'',pnudge||'',bmS?.bar||'',
-  h('div',{class:'sites-tools'},viewToggle('mp_sites_view',grid),gsearch),found,(()=>{gridWrap.append(resumeBox||'',grid);return gridWrap;})());
+  h('div',{class:'sites-tools'},viewToggle('mp_sites_view',grid,{map:()=>mindMap(sites)}),gsearch),found,(()=>{gridWrap.append(resumeBox||'',grid);return gridWrap;})());
 }
 
 
@@ -373,6 +382,7 @@ async function siteView(id){
  })();
  const facts=h('dl',{class:'facts'},h('dt',{text:'Adresse'}),h('dd',{text:siteAddress(site)||'—'}),h('dt',{text:'Client'}),h('dd',{text:site.client||'—'}),h('dt',{text:'Panneaux'}),h('dd',{text:String(panels.length)}),h('dt',{text:'Modifié'}),h('dd',{text:fmtRelative(site.updatedAt)}));
  const bm0=panels.length>1&&!site.shared&&!state.demo&&!net.offline;
+ let panelsToggle=null;
  return h('div',{class:'container site-page'},
   h('div',{class:'page-head'},h('div',{},h('div',{class:'eyebrow',text:'Site'}),h('h1',{text:site.name}))),
   // Carte du site : adresse, client et nombre de panneaux ; crayon pour modifier.
@@ -383,10 +393,10 @@ async function siteView(id){
   h('div',{class:'split'},
    h('section',{'aria-label':'Panneaux'},
     panels.length?(()=>{const g=h('div',{class:'cards panel-tiles'},...panelCards);const bm=bm0?batchManage({grid:g,cardSel:'.panel-card',items:panels,noun:'panneau',url:'/api/panels?id=',after:route,compact:true}):null;
-     return h('div',{},h('div',{class:'card panels-bar'},bm?.btn||'',h('h2',{text:'Panneaux'}),viewToggle('mp_panels_view',g)),bm?.bar||'',g);})()
+     panelsToggle=viewToggle('mp_panels_view',g,{map:()=>mindMap([{...site,panels}],{single:true})});return h('div',{},h('div',{class:'card panels-bar'},bm?.btn||'',h('h2',{text:'Panneaux'}),panelsToggle),bm?.bar||'',g);})()
      :h('div',{class:'card empty-state'},h('div',{class:'ico',text:'▦'}),h('h2',{text:'Aucun panneau pour l’instant'}),h('p',{text:'Ajoutez le panneau principal. Vous pourrez ensuite ajouter les sous-panneaux (garage, atelier, logement…) et indiquer lequel alimente l’autre.'}),h('div',{class:'page-actions center'},h('button',{type:'button',class:'primary lg',onclick:addPanel},'+ Ajouter le panneau principal')))),
    h('aside',{class:'stack'},
-    panels.length>0&&h('div',{class:'card side-card'},h('h3',{text:'Hiérarchie d’alimentation'}),tree(panels)),
+    panels.length>0&&h('div',{class:'card side-card'},h('div',{class:'side-head'},h('h3',{text:'Hiérarchie d’alimentation'}),h('button',{type:'button',class:'sm ghost',onclick:()=>{panelsToggle?.setMode('map');document.querySelector('.site-page .mindmap')?.scrollIntoView({behavior:'smooth',block:'start'});}},'Voir la carte')),tree(panels)),
     h('details',{class:'card side-card site-facts'},h('summary',{},h('span',{text:'Informations du site'}),h('span',{class:'st-go','aria-hidden':'true'},icon('chevron',20))),facts,site.notes&&h('p',{class:'small muted mt',text:site.notes})),
     panels.length>=2&&library&&h('a',{class:'btn compare-btn',href:`#/comparer/${panels[0].id}/${panels[1].id}`},'⇄ Comparer des panneaux'))));
 }

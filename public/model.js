@@ -2,7 +2,7 @@
 // Un panneau comporte N positions numérotées (impaires à gauche, paires à droite).
 // Chaque position a deux demi-emplacements A et B (disjoncteurs jumelés / tandem).
 import {LOAD_CATEGORIES,VOLTAGES,WIRE_TABLE,WIRE_TYPES,FAMILY_IDS,PANEL_STATES,SERVICE_CONDUCTORS,SERVICE_MATERIALS,SERVICE_ROUTES,STAGE_IDS,stageFromState} from './catalog.js';
-export const APP_VERSION='2.74.2';
+export const APP_VERSION='2.76.0';
 export const usages=['Éclairage','Prises','Électroménager','Chauffage','Extérieur','Autre','Chauffe-eau','Climatisation','Borne de recharge','Sous-panneau'];
 export const usageOrder=['Éclairage','Prises','Électroménager','Chauffage','Chauffe-eau','Climatisation','Borne de recharge','Sous-panneau','Extérieur','Autre'];
 export const states=['À confirmer','Identifié','Libre','Non visible'];
@@ -422,4 +422,31 @@ export function companyProfileStatus(user){
  // Terminé : tout est rempli, ou l'électricien a fini l'assistant avec au moins l'entreprise et la licence.
  const complete=done===items.length||(state==='done'&&items[0].done&&items[1].done);
  return {items,done,total:items.length,complete,state};
+}
+
+// Hiérarchie d'alimentation (carte mentale) : arbre des panneaux d'un site à partir de « Alimenté par ».
+// Un panneau dont la source est absente (autre site, non partagé) devient une racine ; une boucle est coupée.
+const fedOf=p=>String(p.fedFrom??p.details?.fedFrom??'');
+const feedPos=p=>{const n=parseInt(String(p.fedFromCircuit??p.details?.fedFromCircuit??''),10);return Number.isFinite(n)?n:9999;};
+export function feedForest(panels){
+ const ids=new Set(panels.map(p=>p.id)),kids=new Map(),roots=[];
+ for(const p of panels){const f=fedOf(p);if(f&&f!==p.id&&ids.has(f)){if(!kids.has(f))kids.set(f,[]);kids.get(f).push(p);}else roots.push(p);}
+ const byName=(a,b)=>String(a.tag||a.name).localeCompare(String(b.tag||b.name),'fr',{numeric:true});
+ roots.sort((a,b)=>(a.kind==='Principal'?0:1)-(b.kind==='Principal'?0:1)||byName(a,b));
+ const seen=new Set();
+ const node=p=>{seen.add(p.id);return {panel:p,children:(kids.get(p.id)||[]).filter(k=>!seen.has(k.id)).sort((a,b)=>feedPos(a)-feedPos(b)||byName(a,b)).map(k=>seen.has(k.id)?null:node(k)).filter(Boolean)};};
+ const out=roots.map(node);
+ // Boucle d'alimentation (aucun panneau du cycle n'est une racine) : on l'affiche à partir de son premier panneau.
+ for(const p of panels)if(!seen.has(p.id))out.push(node(p));
+ return out;
+}
+// Calibre du disjoncteur d'alimentation de chaque sous-panneau (circuit « Alimenté par » du panneau source).
+export function feedAmps(rows){
+ const byId=new Map(rows.map(r=>[r.id,r])),out=new Map();
+ for(const r of rows){
+  const d=r.details||{};if(!d.fedFrom||!d.fedFromCircuit)continue;
+  const c=(byId.get(d.fedFrom)?.circuits||[]).find(c=>c.slots?.length&&designation(c)===String(d.fedFromCircuit).trim());
+  if(c?.amps)out.set(r.id,c.amps);
+ }
+ return out;
 }

@@ -3,12 +3,14 @@ import {getSql} from './_lib/db.js';
 import {route,body,HttpError,isUuid,check} from './_lib/http.js';
 import {requireUser,newId} from './_lib/auth.js';
 import {assertCanCreateSite} from './_lib/plans.js';
-import {cleanSite,designation,panelTitle} from '../public/model.js';
+import {cleanSite,designation,panelTitle,feedAmps} from '../public/model.js';
 import {siteOut,panelSummary} from './_lib/serialize.js';
 import {sharesFor,siteAccess,need} from './_lib/shares.js';
 import {trashSite,listTrash,restoreTrash,purgeTrash} from './_lib/trash.js';
 import {inboxFor,createHandoff,listHandoffs,revokeHandoff,previewHandoff,acceptHandoff,declineHandoff,clientSiteIds} from './_lib/handoff.js';
 import {entitlement} from './_lib/plans.js';
+// Panneau dans la liste « Mes sites » : avancement et lien d'alimentation (carte mentale).
+const listPanels=rows=>{const amps=feedAmps(rows);return rows.map(r=>{const p=panelSummary(r);return {id:p.id,name:p.name,tag:p.tag,kind:p.kind,location:p.location,progress:p.stats.progress,mainAmps:p.details?.mainAmps??null,fedFrom:p.details?.fedFrom||'',fedFromCircuit:p.details?.fedFromCircuit||'',feedAmps:amps.get(p.id)??null};});};
 import {adminEmails} from './_lib/auth.js';
 
 export default route(['GET','POST','PUT','DELETE'],async(req,res)=>{
@@ -70,7 +72,7 @@ export default route(['GET','POST','PUT','DELETE'],async(req,res)=>{
   const rows=await sql`SELECT s.*,(SELECT count(*)::int FROM app_panels p WHERE p.site_id=s.id) AS panel_count FROM app_sites s WHERE s.user_id=${user.id} ORDER BY lower(s.name)`;
   const panels=await sql`SELECT id,site_id,name,tag,kind,location,positions,details,circuits,updated_at FROM app_panels WHERE user_id=${user.id}`;
   const out=rows.map(siteOut);
-  for(const site of out){const mine=panels.filter(p=>p.site_id===site.id).map(panelSummary);site.panels=mine.map(p=>({id:p.id,name:p.name,tag:p.tag,kind:p.kind,progress:p.stats.progress}));}
+  for(const site of out)site.panels=listPanels(panels.filter(p=>p.site_id===site.id));
   // Sites et panneaux partagés par les membres de l'équipe.
   const sh=await sharesFor(sql,user.id);
   if(sh.length){
@@ -80,9 +82,9 @@ export default route(['GET','POST','PUT','DELETE'],async(req,res)=>{
    const srows=await sql`SELECT s.*,(SELECT count(*)::int FROM app_panels p WHERE p.site_id=s.id) AS panel_count FROM app_sites s WHERE s.id=ANY(${allSites}::uuid[]) AND s.user_id<>${user.id}`;
    for(const r of srows){
     const whole=sh.filter(s=>s.site_id===r.id);
-    const ps=sp.filter(p=>p.site_id===r.id&&(whole.length||panelIds.includes(p.id))).map(panelSummary);
+    const ps=sp.filter(p=>p.site_id===r.id&&(whole.length||panelIds.includes(p.id)));
     const by=(whole[0]||sh.find(s=>ps.some(p=>p.id===s.panel_id)))?.owner_name||'';
-    out.push({...siteOut(r),panelCount:ps.length,shared:{by,scope:whole.length?'site':'panels',canEdit:whole.some(s=>s.can_edit)},panels:ps.map(p=>({id:p.id,name:p.name,tag:p.tag,kind:p.kind,progress:p.stats.progress}))});
+    out.push({...siteOut(r),panelCount:ps.length,shared:{by,scope:whole.length?'site':'panels',canEdit:whole.some(s=>s.can_edit)},panels:listPanels(ps)});
    }
   }
   // Sites remis en consultation par un professionnel (accès client).
@@ -90,7 +92,7 @@ export default route(['GET','POST','PUT','DELETE'],async(req,res)=>{
   if(cids.length){
    const crows=await sql`SELECT s.*,u.name AS owner_name FROM app_sites s JOIN app_users u ON u.id=s.user_id WHERE s.id=ANY(${cids}::uuid[])`;
    const cp=await sql`SELECT id,site_id,name,tag,kind,location,positions,details,circuits,updated_at FROM app_panels WHERE site_id=ANY(${cids}::uuid[])`;
-   for(const r of crows){const ps=cp.filter(p=>p.site_id===r.id).map(panelSummary);out.push({...siteOut(r),panelCount:ps.length,shared:{by:r.owner_name,scope:'site',canEdit:false,client:true},panels:ps.map(p=>({id:p.id,name:p.name,tag:p.tag,kind:p.kind,progress:p.stats.progress}))});}
+   for(const r of crows){const ps=cp.filter(p=>p.site_id===r.id);out.push({...siteOut(r),panelCount:ps.length,shared:{by:r.owner_name,scope:'site',canEdit:false,client:true},panels:listPanels(ps)});}
   }
   return res.status(200).json({sites:out});
  }
@@ -109,7 +111,8 @@ export default route(['GET','POST','PUT','DELETE'],async(req,res)=>{
  if(req.method==='GET'){
   let panels=await sql`SELECT id,site_id,name,tag,kind,location,positions,details,circuits,updated_at FROM app_panels WHERE site_id=${id} ORDER BY created_at`;
   if(acc.role==='panels')panels=panels.filter(p=>acc.panelIds.includes(p.id));
-  return res.status(200).json({site:{...siteOut(row),shared:acc.role==='owner'?null:{by:acc.by,role:acc.role}},panels:panels.map(panelSummary),access:acc.role});
+  const amps=feedAmps(panels);
+  return res.status(200).json({site:{...siteOut(row),shared:acc.role==='owner'?null:{by:acc.by,role:acc.role}},panels:panels.map(r=>({...panelSummary(r),feedAmps:amps.get(r.id)??null})),access:acc.role});
  }
  if(req.method==='PUT'&&acc.role==='panels')throw new HttpError(403,'Seuls certains panneaux de ce site vous sont partagés.');
  if(req.method==='PUT'){
